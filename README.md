@@ -92,7 +92,7 @@ streamlit run main.py
 
 ## 📚 **Citation**  
 If you use **SurvSig** in your research, please cite:  
-📚 *Nemes et al., 2025 (manuscript in preparation)*  
+📚 *Nemes K et al. SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms. Comput Struct Biotechnol J. 2025 Jun 6;27:2574-2583. doi: 10.1016/j.csbj.2025.06.010.
 
 ---
 

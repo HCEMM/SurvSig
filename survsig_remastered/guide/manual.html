@@ -1,0 +1,27 @@
+  <section class="guide" id="manual">
+    <div class="guide-head">
+      <div class="intro">
+        <h1>SurvSig user guide</h1>
+        <p>Step-by-step examples from George-SCLC.</p>
+      </div>
+      <div class="search">
+        <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="query" type="search" aria-label="Search all guides" placeholder="Search guides, e.g. NES, cutoff, Top K" autocomplete="off">
+        <button id="clear" hidden aria-label="Clear search">×</button>
+      </div>
+    </div>
+    <div class="columns">
+      <aside aria-label="Contents">
+        <h2 class="section-label">Contents</h2>
+        <div id="chapters"></div>
+      </aside>
+      <select id="mobile-list" aria-label="Choose a chapter"><option value="" disabled>Choose a chapter</option></select>
+      <article id="article"></article>
+    </div>
+
+    <dialog id="zoom" aria-labelledby="modal-heading">
+      <div class="modal-header"><h2 id="modal-heading"></h2><button id="close" autofocus>Close ×</button></div>
+      <div id="big"></div>
+      <p id="caption"></p>
+    </dialog>
+  </section>

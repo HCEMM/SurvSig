@@ -1,0 +1,263 @@
+h1 {
+  font: 700 clamp(38px, 4.1cqw, 50px)/1.07 Arial, "DejaVu Sans", sans-serif;
+  letter-spacing: -.045em;
+}
+.explore {
+  display: grid;
+  grid-template-columns: 29% 1fr;
+  gap: 18px;
+}
+.lead {
+  padding: 27px 0;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--ink);
+  color: white;
+}
+.lead-copy, .quick { padding: 0 clamp(22px,2.4cqw,34px); }
+.lead-copy p, .quick p {
+  font-size: 16px;
+  line-height: 1.44;
+  margin-top: 13px;
+  color: var(--sidebar);
+  max-width: 31ch;
+  text-wrap: pretty;
+}
+.quick p {
+  margin: 0 0 15px;
+  font-size: 14px;
+}
+.quick button {
+  background: white;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 650;
+  padding: 13px 18px;
+  transition: background .16s;
+}
+.quick button:focus-visible { outline-color: white; }
+.quick button:hover { background: var(--highlight); }
+.quick button span { font-size: 21px; line-height: .7; color: var(--red); }
+.steps-plot {
+  --upper: color-mix(in srgb, var(--blue) 68%, white);
+  --lower: color-mix(in srgb, var(--red) 76%, white);
+  display: block;
+  width: 100%;
+  margin: 14px 0;
+}
+#analysis {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+}
+.card {
+  border-radius: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px clamp(19px,2cqw,29px);
+  background: var(--pale);
+  color: var(--ink);
+  transition: box-shadow .16s,background .16s;
+}
+#analysis .tone-statistics {
+  grid-column: 1 / -1;
+  background: linear-gradient(104deg, var(--sidebar), var(--highlight));
+  padding-block: 14px;
+}
+.tone-statistics .question { max-width: 100%; }
+.tone-statistics .icon { width: 70px; }
+.card-text { display: block; }
+.card b {
+  font-size: clamp(18px,1.58cqw,22px);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  line-height: 1.16;
+  letter-spacing: -.03em;
+}
+.question {
+  display: block;
+  font-size: 15px;
+  line-height: 1.44;
+  margin-top: 10px;
+  color: var(--text);
+  max-width: 27ch;
+  text-wrap: pretty;
+}
+.arrow {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--accent);
+  transform: rotate(-45deg);
+  transition: transform .16s;
+}
+.card:hover, .card:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.card:hover .arrow { transform: translate(2px,-2px) rotate(-45deg); }
+#resources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 22px;
+  margin-top: 25px;
+  border-top: 1px solid var(--line);
+}
+#resources .card {
+  padding: 13px 20px;
+  gap: 18px;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  background: transparent;
+  border-radius: 12px;
+}
+#resources .card:hover { background: var(--soft); box-shadow: none; }
+#resources .card b { font-size: 17px; letter-spacing: -.02em; }
+#resources .question {
+  margin-top: 5px;
+  font-size: 14px;
+  max-width: 100%;
+  color: var(--muted);
+}
+#resources .icon { width: 42px; }
+#resources .arrow { width: 16px; height: 16px; }
+@container (min-width: 1000px) {
+  .lead h1 { max-width: 7.5ch; }
+  .lead-copy p, .quick p { max-width: 29ch; }
+}
+@container (max-width: 1120px) {
+  .explore { gap: 14px; }
+  #analysis { gap: 13px; }
+  .card { padding: 20px 19px; gap: 10px; }
+  .icon { width: 66px; }
+  .lead-copy, .quick { padding-inline: 22px; }
+}
+@container (max-width: 999px) {
+  .explore { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .lead {
+    display: grid;
+    grid-template-columns: 58% 42%;
+    align-items: center;
+    padding: 17px 0;
+    row-gap: 12px;
+  }
+  .lead h1 { font-size: 35px; }
+  .lead-copy, .quick { padding-inline: 26px 8px; }
+  .lead-copy p {
+    margin: 9px 0 0;
+    font-size: 15px;
+    max-width: 42ch;
+  }
+  .quick { grid-column: 1; }
+  .quick p { display: none; }
+  .quick button { padding: 11px 16px; font-size: 14px; }
+  .steps-plot {
+    grid-area: 1/2/3/3;
+    margin: 0;
+    width: 108%;
+    max-height: 135px;
+    margin-left: -3%;
+    mask-image: linear-gradient(to right,transparent, #000 20%);
+  }
+  .card { min-height: 103px; padding: 13px 20px; }
+  .card b { font-size: 19px; }
+  .question {
+    font-size: 14px;
+    margin-top: 7px;
+    line-height: 1.4;
+  }
+  .icon { width: 64px; }
+  #resources {
+    gap: 12px;
+    margin-top: 19px;
+    padding-top: 12px;
+  }
+  #resources .card {
+    gap: 14px;
+    padding: 12px;
+    min-height: 0;
+  }
+  #resources .card b { font-size: 16px; }
+}
+@container (max-width: 740px) {
+  .card { padding: 14px 16px; min-height: 108px; }
+  .card b { font-size: 17px; }
+  .card .icon { width: 52px; }
+  .card .question { font-size: 13.5px; }
+  .lead-copy, .quick { padding-left: 22px; }
+  .lead h1 { font-size: 34px; }
+  #resources .card { padding: 12px 5px; }
+}
+@container (max-width: 610px) {
+  .lead {
+    display: block;
+    padding: 24px 0;
+    position: relative;
+    isolation: isolate;
+    border-radius: 17px;
+  }
+  .lead-copy, .quick { padding-inline: 20px; }
+  .lead h1 { font-size: 31px; }
+  .lead-copy p { font-size: 14px; max-width: 75%; }
+  .quick { margin-top: 18px; }
+  .quick button { font-size: 13.5px; }
+  .steps-plot {
+    position: absolute;
+    width: 55%;
+    right: -10%;
+    bottom: 18px;
+    z-index: -1;
+    opacity: .76;
+    mask-image: linear-gradient(to right,transparent, #000 70%);
+  }
+  #analysis, #resources { grid-template-columns: 1fr; gap: 11px; }
+  .explore { gap: 12px; }
+  .card {
+    min-height: 105px;
+    border-radius: 15px;
+    padding: 18px 19px;
+  }
+  .card b { font-size: 18px; }
+  .card .question { font-size: 14px; margin-top: 6px; }
+  .card .icon { width: 62px; }
+  #resources { gap: 2px; padding-top: 7px; }
+}
+.usage {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  list-style: none;
+  margin: 18px auto 0;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.usage li { display: flex; align-items: center; gap: 8px; }
+.usage svg {
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--highlight);
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@container (max-width: 430px) {
+  .usage { width: fit-content; flex-direction: column; font-size: 15px; }
+}

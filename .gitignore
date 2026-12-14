@@ -1,67 +1,48 @@
-# History files
+# Local environments and developer tools
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.idea/
+.vscode/
+.DS_Store
+.env
+.env.*
+.streamlit/secrets.toml
+.ipynb_checkpoints/
 .Rhistory
 .Rapp.history
-
-# Session Data files
-.RData
-.RDataTmp
-
-# User-specific files
+.RData*
 .Ruserdata
-
-# Example code in package build process
-*-Ex.R
-
-# Output files from R CMD build
-/*.tar.gz
-
-# Output files from R CMD check
-/*.Rcheck/
-
-# RStudio files
+.Renviron
 .Rproj.user/
-
-# produced vignettes
-vignettes/*.html
-vignettes/*.pdf
-
-# OAuth2 token, see https://github.com/hadley/httr/releases/tag/v0.3
 .httr-oauth
 
-# knitr and R markdown default cache directories
-*_cache/
+# The public assets directory contains only the three application icons.
+/assets/*
+!/assets/style_items/
+/assets/style_items/*
+!/assets/style_items/error.svg
+!/assets/style_items/favicon.svg
+!/assets/style_items/surv_sig_logo.svg
+
+# Data, runtime links, indexes and per-session output
+/source_data
+/style_items
+/TCGA_prep
+/Carcinoid_Alcala_pan_sample
+/result_data
+.cohort-cache/
+.ontology-cache/
+.numba_cache/
+/deploy/
+/dist/
+/example-output/
 /cache/
-
-# Temporary files created by R markdown
-*.utf8.md
-*.knit.md
-
-# R Environment Variables
-.Renviron
-
-# pkgdown site
-docs/
-
-# translation temp files
-po/*~
-
-# RStudio Connect folder
-rsconnect/
-
-### PYTHON SPECIFIC ###
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# Virtual environment
-venv/
-.env/
-
-# Jupyter Notebook checkpoints
-.ipynb_checkpoints/
-
-### STREAMLIT SPECIFIC ###
-# Streamlit cache files
-.streamlit/
+/.streamlit/*
+!/.streamlit/config.toml
+*.survsig.json
+*.zip

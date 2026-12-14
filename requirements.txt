@@ -1,0 +1,25 @@
+bignmf
+dynamicTreeCut
+# Optimized score blocks and binary cutoff fits use these verified backend versions.
+gseapy==1.3.2
+kaleido
+lifelines==0.30.3
+matplotlib
+minisom
+# scikit-learn 1.9.1 HDBSCAN epsilon needs the older scalar conversion.
+numpy>=2,<2.4
+opencv-python
+openpyxl
+pandas
+phate
+pillow
+plotly
+reportlab
+scikit-learn
+scipy>=1.15
+statsmodels
+streamlit>=1.68
+streamlit-lottie
+tilesig
+umap-learn
+xlrd

@@ -1,0 +1,37 @@
+  <section class="guide" id="welcome" aria-labelledby="welcomeTitle">
+    <div class="explore">
+      <section class="lead">
+        <div class="lead-copy">
+          <h1 id="welcomeTitle" tabindex="-1">Explore SurvSig</h1>
+          <p>Choose a tile to open its illustrated guide in Help.</p>
+        </div>
+        <svg class="steps-plot" viewBox="0 0 320 142" fill="none" aria-hidden="true">
+          <defs><pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="currentColor" opacity=".23"/></pattern></defs>
+          <rect width="320" height="142" fill="url(#dots)"/>
+          <g stroke-linejoin="round" stroke-linecap="round">
+            <path d="M-3 15H31V23H76V30H94V42H151V53H189V63H230V71H273V82H323" stroke="var(--upper, #52c3eb)" stroke-width="3.1"/>
+            <path d="M-3 15H24V28H46V43H72V55H96V71H112V85H148V95H168V108H213V114H251V124H323" stroke="var(--lower, #ff6262)" stroke-width="3.1"/>
+            <path d="M42 17v12M112 36v12m19-12v12m72 15v12m44-4v12m47-1v12" stroke="var(--upper, #52c3eb)" stroke-width="2"/>
+            <path d="M57 37v12m25 0v12m44 18v12m11-12v12m48 11v12m43-6v12m43-2v12m20-12v12" stroke="var(--lower, #ff6262)" stroke-width="2"/>
+          </g>
+        </svg>
+        <div class="quick">
+          <p>Try 50 genes with your current cohort and filters.</p>
+          <button id="start-demo" type="button">Start NE50 demo <span aria-hidden="true">→</span></button>
+          <span id="demo-active" hidden>NE50 is on. Check Genes Handling for missing genes or choose another dataset.</span>
+        </div>
+      </section>
+      <div id="analysis" aria-label="Analysis guides" role="group"></div>
+    </div>
+    <div id="resources" aria-label="Reference guides" role="group"></div>
+    <ul class="usage">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12 3.5 3.5 7.5-7.5"/></svg>
+        Free to use
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12 3.5 3.5 7.5-7.5"/></svg>
+        No registration required
+      </li>
+    </ul>
+  </section>

@@ -1,0 +1,890 @@
+{
+  "demo": {
+    "summary": "Choose a cohort, try the NE50 gene list or continue a saved session.",
+    "sections": [
+      {
+        "title": "Try the NE50 demo",
+        "steps": [
+          "In the sidebar, choose **Neuroendocrine Lung Neoplasms** under **Collection** and **George-SCLC** under **Dataset**.",
+          "Click **Start NE50 demo** on the Clustering welcome screen or select **Demo** under **Gene source** in the sidebar. Open **Genes Handling** to check the example list.",
+          "Open **Clustering** to explore the groups. Switch to **My list** to upload or type genes. Select **Finder** to open **Gene Set Finder** and build a list from the data."
+        ],
+        "note": "The demo keeps your chosen cohort. It uses the original app’s NE50 list (BSN and SEZ6). Supplementary Table S1 lists PROX1 and NKX2-1 in their place. Use **My list** to analyze that version. **Single Gene** works without a list.",
+        "image": "demo",
+        "caption": "The demo uses 50 genes across 81 George-SCLC samples.",
+        "keywords": "quick start NE50 tutorial collection dataset George SCLC start demo gene list my list finder sidebar gene source"
+      },
+      {
+        "title": "Cohort descriptions and references",
+        "steps": [
+          "Use the **?** next to **Dataset** for a short description of the selected lung cohort. Click the author and year under the selector to read the study.",
+          "For **TCGA**, use the help beside **Cancer type** and **Survival endpoint**. The links under **Loaded tumor types** open the project paper, the data source and the clinical resource.",
+          "Find the studies below without changing your active cohort. The clustering settings CSV also records the source for your dataset."
+        ],
+        "note": "The expression sample counts below apply before filtering. The original study may include more participants. Survival analyses require a usable endpoint. The two carcinoid datasets share samples.",
+        "image": "cohort-reference",
+        "caption": "George-SCLC links directly to the original study. The citation changes with the dataset.",
+        "references": true,
+        "keywords": "cohort descriptions references articles journal author DOI source study publications cite citation TCGA-CDR PanCanAtlas data RNA-seq"
+      },
+      {
+        "title": "Choose which samples to include",
+        "steps": [
+          "For TCGA, choose one cancer type or **PanCancer**. In PanCancer, narrow **Loaded tumor types** or filter by **Cancer Type** under **Subtype selection**.",
+          "Open **Subtype selection**. For each field, any selected value matches. Empty fields leave the samples unchanged.",
+          "Under **Combine fields**, select **OR** to match any populated field or **AND** to match all of them. Check the sample count below the filters.",
+          "In Alcala, **LC Exclusion** removes LC1–3 samples. In Rousseaux, **NTL Exclusion** removes non-tumoral lung samples. Both groups lack survival data."
+        ],
+        "note": "The default limit is 5,000 selected samples. If analysis pauses, use the sidebar count to narrow the selection. No samples are removed automatically. The same limit applies when loading a saved session. **Survival endpoint** changes survival eligibility after filtering.",
+        "image": "sources",
+        "caption": "The sidebar combines filters across fields such as NAPY, NE and Sex.",
+        "keywords": "tumor types subtype selection filters NAPY logic TCGA PanCancer clinical survival time endpoint OS DFI missing samples"
+      },
+      {
+        "title": "Save a session",
+        "steps": [
+          "Choose the cohort, filters and genes you want to keep. Apply any pending sample and gene clustering settings.",
+          "Open **Session** in the sidebar. Enter a **Session name** and click **Save session** to download a small JSON file.",
+          "The file preserves the selected genes, approved name mappings, uploaded groups, endpoint and filters. When available, it also records both axes’ settings, seed, scaling and ordered cluster assignments."
+        ],
+        "note": "The JSON can contain sample IDs and group labels. Check before sharing it. Save figures and result tables separately. Expression values, clinical records, uploaded GMT files and fitted models stay out of the session file.",
+        "image": "save-session",
+        "caption": "Once you have selected genes, you can save a session even before clustering is available.",
+        "keywords": "Save session JSON continue resume backup workspace project restore analysis minimal reproducible export settings gene list"
+      },
+      {
+        "title": "Load a session from JSON or ZIP",
+        "steps": [
+          "Open **Session → Load session** and upload a saved JSON (up to 16 MB) or a results ZIP (up to 500 MB) containing **SurvSig_session.json**. Only the session file is read.",
+          "Check the cohort, endpoint, counts, filters and methods. A version notice means recalculating may change the saved labels. The clustering settings CSV lists the original and current software versions for restored assignments.",
+          "Click **Restore session** to replace the current analysis and open **Clustering**. If the underlying data changed, review the new counts and choose **Recalculate with current data** to discard the saved assignments."
+        ],
+        "note": "Save your current session before replacing it. An invalid file, unavailable dataset or missing filter option leaves your current work intact. For a large ZIP, extract the JSON and upload it alone.",
+        "image": "load-session",
+        "caption": "The NE50 preview shows 81 samples, 50 genes, five sample clusters and two supplied gene groups.",
+        "keywords": "Load session ZIP JSON import restore preview confirmation checksum unsupported version unavailable data changed filters"
+      },
+      {
+        "title": "Continue with restored genes and clusters",
+        "steps": [
+          "Under **My list**, check the original source and the number of genes recovered. A Finder list is restored as the selected genes, without training the model again.",
+          "With matching data, **Clustering** uses the saved assignments. Open the other tabs to run new analyses. Plot styles and settings such as survival cutoffs, Cox models and enrichment choices start at their defaults.",
+          "Use **Edit as text** to start a new list from the approved symbols. This drops the previous mapping history and uploaded group labels. Use **Clear** to remove the restored list."
+        ],
+        "note": "To fit the clusters again, click **Recalculate clusters**. Consensus NMF needs a fresh fit to draw the consensus matrix. Its random initialization can produce different assignments.",
+        "image": "restored",
+        "caption": "The sidebar identifies the restored list. The Clustering header confirms which assignments are in use.",
+        "keywords": "My list Edit as text Clear fixed Finder genes demo restore assignments NMF Recalculate clusters"
+      }
+    ],
+    "title": "Datasets & demo",
+    "question": "How do I select a cohort and try the NE50 demo?",
+    "color": "tone-demo",
+    "icon": "<ellipse cx=\"24\" cy=\"11\" rx=\"17.5\" ry=\"6.5\"/><path d=\"M6.5 11v26c0 3.6 8 6.5 17.5 6.5s17.5-2.9 17.5-6.5V11M6.5 24c0 3.6 8 6.5 17.5 6.5s17.5-2.9 17.5-6.5\" /><circle cx=\"41\" cy=\"39\" r=\"12\" fill=\"var(--other)\" stroke=\"white\" stroke-width=\"2\"/><path d=\"m39 34 7 5-7 5z\" fill=\"#fff\" stroke=\"white\" stroke-width=\"1\"/>"
+  },
+  "handling": {
+    "summary": "Bring in a gene list and follow each name through mapping and clustering.",
+    "sections": [
+      {
+        "title": "Type or paste genes in either editor",
+        "steps": [
+          "Choose **My list → Type or paste** in the sidebar. Separate names with spaces, commas or line breaks. Try **ASCL1, INSM1, TP53, RB1, FAM57B, CYR61** in George-SCLC.",
+          "Open **Genes Handling**. Add a name to **Enter or paste genes** in either location. Click outside the box or press Ctrl+Enter (⌘+Enter on Mac) to update both editors.",
+          "If a notice appears, use **Open Genes Handling** from another tab. Check **Mapping review** for suggested symbols and unresolved choices. Look for unmatched names in **Samples and exclusions**."
+        ],
+        "note": "Both boxes edit one list. In **Type or paste**, your uploaded file stays saved but only the typed names are used. **Clear gene list** clears both boxes in this mode.",
+        "image": "manual",
+        "caption": "Both editors contain the same six names. Two have a different symbol in this cohort.",
+        "keywords": "gene source my list manual entry type or paste sidebar text box edit add genes clear sync mapping review renamed symbol unmatched"
+      },
+      {
+        "title": "Upload a gene list",
+        "steps": [
+          "Select **My list → Upload** in the sidebar. Use **Upload your gene list** to choose a TXT, CSV, TSV, XLSX or XLS file.",
+          "Open **Genes Handling → Input and columns** to check the gene column, header and delimiter or worksheet. For groups, save the example below as a CSV with one gene per row.",
+          "**Add genes** extends an ungrouped file with the names in your text editor. With **Use gene list with clusters** on, SurvSig keeps the text for later and uses only the grouped file.",
+          "To keep the typed names, remove just the file or click **Clear retained upload** when available. In **Upload** mode, **Clear gene list** clears both the file and typed names."
+        ],
+        "note": "Each file can be up to 10 MB. The combined input can contain 3,000 distinct names and 100,000 entries including repeats.",
+        "image": "paste",
+        "caption": "Choose Upload to select a file. You can switch back to Type or paste in the same session.",
+        "keywords": "upload paste excel worksheet delimiter xls import manual list gene cluster file columns header example input gene symbols grouped",
+        "example": "Gene,Cluster\nASCL1,A\nINSM1,A\nTP53,B\nRB1,B"
+      },
+      {
+        "title": "Choose the gene and cluster columns",
+        "steps": [
+          "Open **Input and columns** to check the file preview. If the names are in one column, check the delimiter and header settings for your upload.",
+          "Select the **Gene column**. In the NE50 demo, it is **Symbol**. With **Use gene list with clusters** on, check the **Cluster column**. The demo uses **cluster**.",
+          "Check which labels appear under **Input clusters** before you open Clustering."
+        ],
+        "note": "Removing a group from Input clusters changes the genes used in the analysis. Filtering a results table changes only what you see.",
+        "image": "input-columns",
+        "caption": "The demo CSV has a header, comma-separated columns and two groups of 25 genes.",
+        "keywords": "header delimiter grouped file symbol csv cluster column preview input clusters NE50-signatures.csv"
+      },
+      {
+        "title": "Review a renamed or ambiguous gene",
+        "steps": [
+          "Open **Mapping review** when prompted. Check the proposed symbol for each renamed gene. For ambiguous names or conflicting clusters, choose one value or **Remove gene**. Unresolved genes are excluded.",
+          "Check the suggested mapping. One or two editable items update immediately. For three or more, choose **Apply corrections** after reviewing all changes.",
+          "In **Gene List**, search for the original name or the resolved symbol. Open **Samples and exclusions** to trace a missing name."
+        ],
+        "note": "The same cohort symbol can appear under more than one input name. Check the unique count under Selected genes.",
+        "image": "mapping",
+        "caption": "In this demo, the input names FAM57B and CYR61 map to TLCD3B and CCN1, respectively.",
+        "keywords": "mapping aliases symbols conflict missing gene corrections edit search aliases FAM57B CYR61 CCN1"
+      },
+      {
+        "title": "Check which genes reached clustering",
+        "steps": [
+          "Read **Gene processing summary** from left to right. The first two counts include repeats.",
+          "Compare **Selected genes** with **In Clustering**. The first counts unique measured genes. The second shows how many remain after processing.",
+          "Open **Samples and exclusions** and use **Search entries** to find a missing name. You can filter the table without changing the CSV downloads.",
+          "Use **Gene List** or **Gene Clusters** to filter the table. Select a gene to open **GeneCards**. **Download tables** includes the full mapping report."
+        ],
+        "note": "Partly measured samples stay in the selection. Clustering omits incomplete gene rows and can exclude genes with zero variance during Z-scoring.",
+        "image": "handling",
+        "caption": "All 50 NE50 genes reach clustering in two groups of 25.",
+        "keywords": "mapping aliases duplicates exclusions missing genes summary incomplete rows gene_mapping.csv gene_processing.csv gene_exclusions.csv gene_list.csv gene_clusters_upload.csv Gene Clusters Gene List"
+      }
+    ],
+    "title": "Genes Handling",
+    "question": "Which genes in my list can I use?",
+    "color": "tone-handling",
+    "icon": "<path d=\"M15 5h29a4 4 0 0 1 4 4v33\" opacity=\".55\" stroke-width=\"1.4\"/><rect x=\"8\" y=\"10\" width=\"35\" height=\"41\" rx=\"4\" fill=\"white\" fill-opacity=\".41\" stroke-width=\"1.35\"/><g stroke-width=\"1.5\"><path d=\"M14 20h13m-13 10h10m-10 10h13\"/><path stroke=\"var(--other)\" d=\"m32 19 2 2 4-5m-6 13 2 2 4-5m-6 13 2 2 4-5\"/></g>"
+  },
+  "finder": {
+    "summary": "Rank genes in a reference cohort and transfer the eligible genes to your active analysis.",
+    "sections": [
+      {
+        "title": "Rank genes by expression",
+        "steps": [
+          "Choose **Finder** under **Gene source** to open **Gene Set Finder** automatically. Select **Expression**.",
+          "Check the active sample count and **Reference cohort**. If the cohorts differ, use **Reference filters** to narrow the reference samples.",
+          "Under **Candidate genes**, choose **All measured** or select **Custom list** to paste or upload candidates.",
+          "For George-SCLC, choose **SVD**. Set **Components** to 1 and **Top genes (K)** to 2,000."
+        ],
+        "note": "With **Preserve samples**, component methods use genes measured in every reference sample. If too few qualify, try **Standard Deviation** or **Median Absolute Deviation** to use available measurements per gene.",
+        "image": "finder",
+        "caption": "With 81 reference samples, 18,687 genes qualify for SVD in this example.",
+        "keywords": "SVD rank PCA ICA FA NMF MAD standard deviation reference Top K gene set finder candidate genes custom list missing expression disabled reference filters preserve samples"
+      },
+      {
+        "title": "Why did 2,000 genes become 100?",
+        "steps": [
+          "For SVD, open **Advanced Finder settings**. Keep **Variance filter** on and set **Variance percentile** to 95. If cohorts differ, check **Variance source**.",
+          "Click **Apply Finder settings** to send eligible genes to **Genes Handling** and **Clustering**. Only exact gene names shared with the active cohort can transfer.",
+          "Follow **Selection summary** from **Top K** to **Sent**. Open **Samples and exclusions** to check for missing genes or variance at or below the threshold."
+        ],
+        "note": "If **Unapplied changes** appears, other tabs still use your last applied list. Apply the edits or select **Undo edits**.",
+        "image": "finder-counts",
+        "caption": "All 2,000 candidates matched the active cohort. Only 100 had variance strictly above the 95th percentile.",
+        "keywords": "variance threshold percentile top K Finder exclusions applied finder_settings.csv finder_samples.csv finder_exclusions.csv"
+      },
+      {
+        "title": "Choose a clinical comparison",
+        "steps": [
+          "Select **Clinical groups**. Choose a **Clinical detail** and two to eight groups with at least three samples each.",
+          "Under **Selection method**, choose **Artificial Neural Network (ANN)**, **Nearest Centroid** or **Naive Bayes**. Set **Top genes (K)** and click **Apply Finder settings** to fit the classifier.",
+          "For ranking alone, choose **ANOVA F · continuous** or **ANOVA F · binned**. To use **Evaluate model** later, select **Preserve samples** and turn off **Balance groups** before applying.",
+          "For an overall rank test, use **Kruskal–Wallis**. For two groups, you can also use **Mann–Whitney U**."
+        ],
+        "note": "ANOVA F ranks genes on the training samples before model fitting. ANN and Nearest Centroid use the same continuous scores. Categorical Naive Bayes uses ten equal-width bins per gene. Predictions leave the ranking unchanged.",
+        "image": "clinical",
+        "caption": "The default ANN compares 62 NE and 19 non-NE samples in this George-SCLC example.",
+        "keywords": "Kruskal Wallis Mann Whitney ANN MLP artificial neural network nearest centroid categorical naive bayes classifier clinical selection SelectKBest p value adjustment"
+      },
+      {
+        "title": "Read the classifier results",
+        "steps": [
+          "For George-SCLC, select **NE** and **non-NE**. Choose **ANN** and set **Top genes (K)** to 1,000. In **Advanced Finder settings**, leave **Balance groups** off and set **Random state** to 42. Apply the settings.",
+          "Open **Model results** and compare **Held out** with **Usable test**. Each test sample needs a measurement for every gene selected in the reference before transfer.",
+          "Read observed groups by row and predictions by column. The diagonal counts correct predictions. **Balanced accuracy** averages the proportion correct across the observed groups.",
+          "Download **Model metrics CSV** for sample counts and the model’s gene list. Use **Confusion matrix CSV** for prediction counts."
+        ],
+        "note": "This exploratory result uses one split of the reference cohort. Balancing before the split can inflate the score. If a group has no usable test sample, the ranking remains available without an accuracy estimate.",
+        "image": "clinical-model",
+        "caption": "This ANN used 64 training and 17 test samples. It correctly classified 8 of 13 NE and 4 of 4 non-NE test samples.",
+        "keywords": "ANN MLP neural network Nearest Centroid Naive Bayes classifier holdout training test balanced accuracy validation finder_model_metrics.csv finder_confusion_matrix.csv"
+      },
+      {
+        "title": "Read the clinical scatter and violin plots",
+        "steps": [
+          "In **Clinical groups**, choose **NE** under **Clinical detail**. Put NE first (A) and non-NE second (B). Choose **Mann–Whitney U**.",
+          "Open **Advanced Finder settings**. Check **Testing scope**, **P-value correction** (BH by default), **Alpha** and **Expression direction**.",
+          "Under **Significant genes to transfer**, **Automatic** keeps roughly half of the genes that pass. To change this, select **Choose K** or **Use all significant**. Click **Apply Finder settings**.",
+          "The x-axis shows the median in A minus the median in B. Higher points have smaller adjusted p-values. Compare **Sent** and **Excluded** genes using the legend.",
+          "Choose **ANXA1** under **Reference gene** to compare the two distributions beside the scatter plot."
+        ],
+        "note": "Finder can transfer up to 3,000 genes. Changing the reference gene updates the illustration and leaves the transferred list intact.",
+        "image": "clinical-result",
+        "caption": "In the George-SCLC reference, the plot compares 62 NE samples with 19 non-NE samples. ANXA1 has a lower median in the NE group.",
+        "keywords": "reference gene clinical scatter violin volcano ANXA1 U test BH median difference A B adjusted p alpha BH BY Holm Bonferroni significant genes transfer direction testing scope"
+      }
+    ],
+    "title": "Gene Set Finder",
+    "question": "Which genes distinguish my groups?",
+    "color": "tone-finder",
+    "icon": "<g stroke-width=\"1.4\" opacity=\".7\"><path d=\"M6 48h45\"/></g><g  stroke-width=\"1.4\" stroke=\"currentColor\"><path d=\"M9 47v-35\"/><circle cx=\"9\" cy=\"12\" r=\"2.2\" fill=\"currentColor\" stroke-width=\".4\"/></g><g  stroke-width=\"1.4\" stroke=\"currentColor\"><path d=\"M14.6 47v-29\"/><circle cx=\"14.6\" cy=\"18\" r=\"2.2\" fill=\"currentColor\" stroke-width=\".4\"/></g><g  stroke-width=\"1.4\" stroke=\"currentColor\"><path d=\"M20.2 47v-25\"/><circle cx=\"20.2\" cy=\"22\" r=\"2.2\" fill=\"currentColor\" stroke-width=\".4\"/></g><g opacity=\".55\" stroke-width=\"1.4\" stroke=\"var(--other)\"><path d=\"M25.799999999999997 47v-22\"/><circle cx=\"25.799999999999997\" cy=\"25\" r=\"2.2\" fill=\"var(--other)\" stroke-width=\".4\"/></g><g opacity=\".55\" stroke-width=\"1.4\" stroke=\"var(--other)\"><path d=\"M31.4 47v-17\"/><circle cx=\"31.4\" cy=\"30\" r=\"2.2\" fill=\"var(--other)\" stroke-width=\".4\"/></g><g opacity=\".55\" stroke-width=\"1.4\" stroke=\"var(--other)\"><path d=\"M37 47v-14\"/><circle cx=\"37\" cy=\"33\" r=\"2.2\" fill=\"var(--other)\" stroke-width=\".4\"/></g><g opacity=\".55\" stroke-width=\"1.4\" stroke=\"var(--other)\"><path d=\"M42.599999999999994 47v-9\"/><circle cx=\"42.599999999999994\" cy=\"38\" r=\"2.2\" fill=\"var(--other)\" stroke-width=\".4\"/></g><g opacity=\".55\" stroke-width=\"1.4\" stroke=\"var(--other)\"><path d=\"M48.199999999999996 47v-7\"/><circle cx=\"48.199999999999996\" cy=\"40\" r=\"2.2\" fill=\"var(--other)\" stroke-width=\".4\"/></g><path d=\"M23 6v45\" stroke-dasharray=\"2 2\" stroke-width=\"1.25\"/>"
+  },
+  "cluster": {
+    "summary": "Explore sample groups and gene groups, then follow their colors into the expression heatmap.",
+    "sections": [
+      {
+        "title": "Set up the two clustering axes",
+        "steps": [
+          "In the sidebar, open **Sample clustering**. Choose **Reduction** and **Method**. For **K-means**, set **Number of clusters**.",
+          "Under **Gene clustering**, turn on **Cluster genes**. If you enabled **Use gene list with clusters**, SurvSig uses your group labels.",
+          "Confirm advanced edits with **Apply sample settings** or **Apply gene settings**. Use **Seed & scaling** for the random state and Z-score options."
+        ],
+        "note": "Sample clustering needs at least eight samples. Estimating new gene clusters or drawing the gene scatter requires at least eight genes after preprocessing.",
+        "image": "cluster-settings",
+        "caption": "The sample controls set the reduction, number of dimensions and clustering method for the selected cohort.",
+        "keywords": "random state seed Z score standardization UMAP dimensionality reduction NMF correlation settings samples"
+      },
+      {
+        "title": "Set the random seed and choose how to scale expression",
+        "steps": [
+          "Open **Seed & scaling** in the sidebar. **Random state** defaults to 42. Record it with your cohort, sample filters and gene list.",
+          "Use **Z-score for clustering** to standardize each gene across samples for clustering. **Z-score for heatmap** controls the displayed expression scale separately.",
+          "To repeat a run, match the **Reduction**, **Method** and dimension settings for each axis. Check **clustering_settings.csv** in the **Export results** ZIP for applied values, data revision and software versions."
+        ],
+        "note": "Clustering starts with the Remastered defaults. Ward, centroid and median linkage use Euclidean distance. Consensus NMF can vary even with the same seed.",
+        "image": "profile",
+        "caption": "The two Z-score switches let you set the clustering and heatmap scales independently.",
+        "keywords": "reproducibility Remastered seed random state settings defaults Z score standardization scaling heatmap parameters clustering_settings.csv"
+      },
+      {
+        "title": "Match the heatmap to survival curves",
+        "steps": [
+          "In the first row of **Clustering**, find a sample cluster in the annotation strip above the heatmap. Follow its color to the Kaplan–Meier legend on the right.",
+          "Read the expression scale beside the heatmap and compare gene rows across sample columns.",
+          "Check **Number at risk** below the curves. Open **Survival summary** for group sizes, median survival and pairwise comparisons. Tables are calculated when you open the panel or export the results. With at least 20 eligible groups, enable pairwise tests in Clustering first."
+        ],
+        "note": "The heatmap needs 2–19 sample clusters and 1–19 gene groups. In TCGA **PanCancer**, click **Heatmap and Survival Plot** in the sidebar.",
+        "image": "heatmap",
+        "caption": "The same five sample groups appear above the heatmap and beside the survival curves.",
+        "keywords": "heatmap Kaplan Meier KM survival number at risk Kaplan-Meier survival info pairwise annotations missing plots"
+      },
+      {
+        "title": "Read the two scatter plots",
+        "steps": [
+          "Scroll below the heatmap and survival results. Each point in **Sample clusters** represents a sample. Its cluster defines the group used in the survival comparison.",
+          "Each point on the right represents a gene. Check its legend for the groups used by ssGSEA and Ontology. To display the plot, enable **Show plot** under **Gene clustering**.",
+          "With **Analyse in 3D** enabled, drag to rotate the plot or use **Play** and **Pause**. Turn on sample or gene IDs to identify individual points.",
+          "For interactive plots, turn on **Show sample IDs on hover** or **Show gene IDs on hover** in **Plot advanced settings**. Each plot has its own switch."
+        ],
+        "note": "Under **Reduction**, **Correlation** shows a heatmap in place of the scatter. For samples, **NMF Clustering** shows a consensus matrix. Choose **NMF** to reduce dimensions and select a separate clustering method.",
+        "image": "clusters",
+        "caption": "Five sample clusters appear alongside the two NE50 gene groups.",
+        "keywords": "2D 3D sample clusters gene clusters scatter hover sample IDs gene IDs NMF Clustering consensus matrix correlation heatmap"
+      },
+      {
+        "title": "Which group is the reference for the hazard ratio?",
+        "steps": [
+          "To reproduce this example, select **Demo** under **Gene source** in George-SCLC. Under **Sample clustering**, use **K-means** with two clusters.",
+          "Read **HR (S2 vs S1)** as the hazard in S2 relative to S1. The interval in parentheses is the 95% confidence interval.",
+          "Open **Survival summary** → **Pairwise comparisons**. Check the order in the Comparison column before comparing hazard ratios."
+        ],
+        "note": "The two-group plot reports the Cox Wald p-value. The pairwise table reports a log-rank p-value. With three or more groups, the plot shows the overall log-rank p-value.",
+        "image": "cluster-hr",
+        "caption": "With 77 samples at risk initially, the plot compares S2 with S1. The table lists S1 vs S2 in this example.",
+        "keywords": "Cox Wald HR hazard ratio reference logrank p-value Kaplan Meier two groups confidence interval K-means"
+      },
+      {
+        "title": "Trace the samples used for survival",
+        "steps": [
+          "Open **Sample processing summary** under the Clustering plots. Compare the selected, clustered and eligible counts.",
+          "Choose **Download sample table** to inspect labels, times, event status and exclusion reasons. The Statistics, ssGSEA and Single Gene survival views have their own sample summaries.",
+          "Switch endpoints to update survival analyses. The cluster assignments stay fixed when the expression data, sample and gene order and clustering parameters stay the same."
+        ],
+        "note": "If Gene Set Finder selected genes using the same outcome on overlapping samples, interpret these results as exploratory. A restored list can indicate possible overlap. Validate the findings on independent data.",
+        "image": "cluster-samples",
+        "caption": "Of the 81 clustered George-SCLC samples, 77 have a valid OS endpoint.",
+        "keywords": "Sample processing summary exclusions missing endpoints exploratory selection bias Finder cluster survival"
+      }
+    ],
+    "title": "Clustering",
+    "question": "Which samples and genes group together?",
+    "color": "tone-cluster",
+    "icon": "<path d=\"M9 15v-4h6v4m-3-4V8h9v7m-5-7V4h22v4m-11 7v-4h6v4m-3-4V8h15v3m-6 4v-4h12v4\" stroke-width=\"1.1\"/><rect x=\"6\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.6\" stroke=\"none\" rx=\".8\"/><rect x=\"11.84\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.75\" stroke=\"none\" rx=\".8\"/><rect x=\"17.68\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"23.52\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.34\" stroke=\"none\" rx=\".8\"/><rect x=\"29.36\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.46\" stroke=\"none\" rx=\".8\"/><rect x=\"35.2\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.89\" stroke=\"none\" rx=\".8\"/><rect x=\"41.04\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.98\" stroke=\"none\" rx=\".8\"/><rect x=\"46.879999999999995\" y=\"17\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.6\" stroke=\"none\" rx=\".8\"/><rect x=\"6\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.46\" stroke=\"none\" rx=\".8\"/><rect x=\"11.84\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.34\" stroke=\"none\" rx=\".8\"/><rect x=\"17.68\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"23.52\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.75\" stroke=\"none\" rx=\".8\"/><rect x=\"29.36\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.6\" stroke=\"none\" rx=\".8\"/><rect x=\"35.2\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.98\" stroke=\"none\" rx=\".8\"/><rect x=\"41.04\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.89\" stroke=\"none\" rx=\".8\"/><rect x=\"46.879999999999995\" y=\"22.72\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.46\" stroke=\"none\" rx=\".8\"/><rect x=\"6\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.75\" stroke=\"none\" rx=\".8\"/><rect x=\"11.84\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.89\" stroke=\"none\" rx=\".8\"/><rect x=\"17.68\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"23.52\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.98\" stroke=\"none\" rx=\".8\"/><rect x=\"29.36\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.34\" stroke=\"none\" rx=\".8\"/><rect x=\"35.2\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.6\" stroke=\"none\" rx=\".8\"/><rect x=\"41.04\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.46\" stroke=\"none\" rx=\".8\"/><rect x=\"46.879999999999995\" y=\"28.439999999999998\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.75\" stroke=\"none\" rx=\".8\"/><rect x=\"6\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.89\" stroke=\"none\" rx=\".8\"/><rect x=\"11.84\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.6\" stroke=\"none\" rx=\".8\"/><rect x=\"17.68\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"23.52\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.46\" stroke=\"none\" rx=\".8\"/><rect x=\"29.36\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.98\" stroke=\"none\" rx=\".8\"/><rect x=\"35.2\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.75\" stroke=\"none\" rx=\".8\"/><rect x=\"41.04\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.34\" stroke=\"none\" rx=\".8\"/><rect x=\"46.879999999999995\" y=\"34.16\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.89\" stroke=\"none\" rx=\".8\"/><rect x=\"6\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"11.84\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"17.68\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"23.52\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"29.36\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"35.2\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"41.04\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"46.879999999999995\" y=\"39.879999999999995\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"6\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.98\" stroke=\"none\" rx=\".8\"/><rect x=\"11.84\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.46\" stroke=\"none\" rx=\".8\"/><rect x=\"17.68\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"currentColor\" opacity=\"0.96\" stroke=\"none\" rx=\".8\"/><rect x=\"23.52\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.6\" stroke=\"none\" rx=\".8\"/><rect x=\"29.36\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.89\" stroke=\"none\" rx=\".8\"/><rect x=\"35.2\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.34\" stroke=\"none\" rx=\".8\"/><rect x=\"41.04\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.75\" stroke=\"none\" rx=\".8\"/><rect x=\"46.879999999999995\" y=\"45.599999999999994\" width=\"5.05\" height=\"4.97\" fill=\"var(--other)\" opacity=\"0.98\" stroke=\"none\" rx=\".8\"/>"
+  },
+  "statistics": {
+    "title": "Statistics",
+    "summary": "Inspect annotations, compare sample clusters and fit survival models.",
+    "question": "How do clinical features and survival differ across sample clusters?",
+    "color": "tone-statistics",
+    "icon": "<path d=\"M27 4v44\" stroke-dasharray=\"2 3\" stroke-width=\"1.5\" opacity=\".65\"/><g stroke-width=\"1.8\"><path d=\"M6 48h44M8 11h20M8 8v6m20-6v6M13 34h27m-27-3v6m27-6v6\"/><path d=\"M24 22h26m-26-3v6m26-6v6\" stroke=\"var(--other)\"/></g><circle cx=\"17\" cy=\"11\" r=\"3\" fill=\"currentColor\"/><circle cx=\"39\" cy=\"22\" r=\"3\" fill=\"var(--other)\" stroke=\"var(--other)\"/><circle cx=\"22\" cy=\"34\" r=\"3\" fill=\"currentColor\"/>",
+    "sections": [
+      {
+        "title": "Compare sample clusters",
+        "image": "statistics",
+        "steps": [
+          "Start the **NE50 demo** with **George-SCLC** or apply your own genes. Check that **Clustering** has at least two sample groups.",
+          "Open **Statistics → Clinical associations**. Use **Association settings** to choose variables. Each test uses all clustered samples with that variable recorded.",
+          "Read the sample count, effect size and **BH p** in **Clinical overview**. Select a row to update the plots. Open **Clinical summary · Table 1** for counts, percentages, medians and missing values."
+        ],
+        "note": "Global BH correction covers the testable variables you chose. If Gene Set Finder used the same label on overlapping samples, treat the association as exploratory.",
+        "caption": "The overview shows the test and the available sample count for each variable.",
+        "keywords": "global tests Benjamini Hochberg FDR table 1 demographics missing values sample exclusions selection bias"
+      },
+      {
+        "title": "Inspect annotations before clustering",
+        "steps": [
+          "Choose a cohort and narrow the samples under **Subtype selection**. You can start without a gene list.",
+          "Open **Statistics → Annotation overview**. Choose **Annotation tracks** and hover over a cell to identify a sample and its recorded value.",
+          "Read one column per sample in the filtered cohort order. Gray indicates missing data. For large cohorts, select a page before downloading the figure."
+        ],
+        "note": "The overview loads when you expand it. With two or more sample clusters, find it under Clinical associations, where the cluster strip appears above the annotations.",
+        "image": "standalone-annotations",
+        "caption": "The four annotation tracks show all 81 George-SCLC samples before a gene list is selected.",
+        "keywords": "annotations without clustering subtype overview no gene list tracks heatmap sample ID"
+      },
+      {
+        "title": "Read a composition plot and residual heatmap",
+        "image": "statistics-composition",
+        "steps": [
+          "Choose **NAPY**. Switch **Composition scale** between percentages and counts. Hover over the heatmap to compare observed and expected counts.",
+          "In the default palette, red means more samples than expected and blue means fewer. These residuals describe departures from independence.",
+          "Change **Heatmap metric** to view cluster pairs. In **Pairwise comparisons**, switch between the raw and BH-adjusted p-value matrices. BH correction covers the testable pairs for this variable.",
+          "With more than 20 clusters or 40 categories, turn on **Calculate all … pairs**. Use **Pairwise comparisons** and **Download tables** for the results."
+        ],
+        "note": "The global test uses Pearson χ². If any expected count is below five, a 2 × 2 table uses two-sided Fisher and larger tables use Monte Carlo sampling. Yates correction applies only to asymptotic 2 × 2 tests.",
+        "caption": "The columns show cluster composition. The heatmap uses standardized residuals to show which categories differ from expectation.",
+        "keywords": "categorical NAPY count contingency matrix chi square Cramer Cramér V Yates Fisher exact MC seed resamples pairwise subtype annotation"
+      },
+      {
+        "title": "Explore shared samples in a Sankey diagram",
+        "image": "statistics-sankey",
+        "steps": [
+          "In **Clinical associations**, the **Sankey diagram** opens by default. Choose **Sex** as the **First annotation** to compare its categories with sample clusters. Each column allows up to 40 groups.",
+          "Add **Smoker** as the **Second annotation**. Only samples with both labels enter the diagram. Hover over a ribbon for its count, its share of the source group and its share of the displayed samples.",
+          "Use **Plot advanced settings** to adjust link opacity, link colors and node labels. **Group colors** changes individual categories. Clear the second field to return to two columns."
+        ],
+        "note": "The columns describe the same samples at one time. Each ribbon connects two adjacent groups. The middle column pools clusters, so a ribbon leaving it cannot identify the original cluster.",
+        "caption": "In the demo, 78 of 81 clustered samples have both labels. The width of each ribbon shows the number shared by two adjacent categories.",
+        "keywords": "Sankey diagram alluvial sample overlap flow ribbon link Sex Smoker NAPY EMT subtype count percentage"
+      },
+      {
+        "title": "Rank associations with a bubble or bar chart",
+        "image": "statistics-ranking",
+        "steps": [
+          "In **Clinical associations**, find **Association ranking** alongside the Sankey diagram. Choose **Bubble** or **Bar** under **Ranking style**. Each row represents one global test from the clinical overview.",
+          "Read the effect size on the horizontal axis. Rows are ordered by absolute effect. The number beside the variable and the bubble area show how many samples had a recorded value.",
+          "Color shows the BH-adjusted p-value. Hover for the original p-value and estimate. Switch **Effect measure** to examine a continuous variable such as age separately."
+        ],
+        "note": "Cramér’s V, rank ε² and rank-biserial r have different interpretations. Switching the measure or page keeps the global BH correction across all testable variables in Association settings.",
+        "caption": "Bubble area shows the observed sample count. The right column reports the adjusted p-value for each variable.",
+        "keywords": "association ranking bubble plot bar chart horizontal Cramér V Cramer effect size rank epsilon squared ε² rank biserial r Age BH p FDR"
+      },
+      {
+        "title": "View several annotations for each sample",
+        "image": "statistics-annotations",
+        "steps": [
+          "Expand **Annotation overview** below the tables. Add up to eight categorical **Annotation tracks** to the cluster strip. Each track can have up to 40 categories.",
+          "Read down a column to compare labels for one sample. The plot follows the current expression heatmap when available. Otherwise, samples are grouped by cluster.",
+          "Use **Edit colors for** and **Group colors** to change a track. For many categories, **Show legend for** lets you focus on one track."
+        ],
+        "note": "Gray marks a missing value. Each page shows up to 1,500 samples. Figure downloads use the displayed page. The statistical tests still use all eligible samples.",
+        "caption": "Four annotation tracks below the sample clusters in the George-SCLC demo.",
+        "keywords": "heatmap annotation subtype sample order missing gray tracks legend colors"
+      },
+      {
+        "title": "Compare age distributions",
+        "image": "statistics-age",
+        "steps": [
+          "Select **Age** under **Compare clusters by** if your cohort provides age measurements.",
+          "Use the dots, box and violin to inspect the distribution in each cluster. Two groups use Mann–Whitney. Three or more use Kruskal–Wallis with pairwise Dunn tests.",
+          "Read each pair from A to B. A positive rank-biserial correlation indicates higher values tend to occur in A. Check the 95% confidence interval and the pairwise BH p-value."
+        ],
+        "note": "The rank tests compare distributions. Differences in shape can affect the results even when medians are similar.",
+        "caption": "Each dot represents one observed age. The companion plot shows the direction and uncertainty of pairwise effects.",
+        "keywords": "continuous age distribution violin box plot MW Mann Whitney Kruskal Wallis Dunn rank biserial effect size CI"
+      },
+      {
+        "title": "Set up the cluster Cox model",
+        "image": "statistics-model",
+        "steps": [
+          "Open **Statistics → Cox regression** after creating at least two sample clusters. The sidebar supplies the endpoint. **Include sample cluster** is on by default.",
+          "Choose up to four additional **Covariates**. Age is preselected when available. Depending on the cohort, you can also select EMT, NE or NAPY if enough samples remain in at least two categories.",
+          "Open **Model settings**. Set **Minimum samples per category** (default 3). If you selected age, set **Age unit** to 1 year or 10 years.",
+          "Check **Reference levels** and **Sample processing summary** before you click **Fit Cox model**."
+        ],
+        "note": "All fitted models use the same complete cases. Removing a covariate may change the sample count. If Gene Set Finder ranked genes using this endpoint on overlapping samples, the analysis is exploratory.",
+        "caption": "Of 81 clustered samples in the demo, 77 have a valid OS endpoint and 48 have an observed event.",
+        "keywords": "multivariable model covariates clinical Age reference category missing data minimum threshold separation collinear complete cases"
+      },
+      {
+        "title": "Fit a clinical model without sample cluster",
+        "steps": [
+          "In **Cox regression**, open **Model settings** and turn off **Include sample cluster**.",
+          "Choose one to five clinical or molecular variables. The minimum per category applies first to valid endpoints and again to complete cases across the selected variables.",
+          "Check the sample and event counts. Click **Fit Cox model** to view the forest plot and diagnostics."
+        ],
+        "note": "The analysis still starts from clustered samples. Cluster-specific curves and the global cluster test require the sample cluster term.",
+        "image": "clinical-only",
+        "caption": "The clinical-only model uses a minimum of three samples per category and reports the age effect per year.",
+        "keywords": "clinical only standalone Cox model EMT NE NAPY category size covariates Include sample cluster"
+      },
+      {
+        "title": "Compare unadjusted and adjusted hazard ratios",
+        "image": "statistics-cox",
+        "steps": [
+          "Read the **Global cluster test** for the contribution of the cluster variable as a whole. With covariates, it compares the full model with the clinical-only model.",
+          "With clusters and at least one covariate, choose **Paired** under **Forest plot**. Open markers show unadjusted hazard ratios (HR) and filled markers show adjusted estimates.",
+          "Circles represent clusters and squares represent covariates. The vertical line marks HR = 1.",
+          "Check the comparison direction and confidence limits. Open **Model comparison and hazard ratios** to inspect coefficients and the Wald p-value for each contrast."
+        ],
+        "note": "The likelihood ratio test compares nested models within this cohort. Wald p-values refer to individual contrasts. A pooled PanCancer analysis may reflect differences in cancer type composition.",
+        "caption": "The paired forest plot compares unadjusted and adjusted hazard ratios with 95% confidence intervals.",
+        "keywords": "survival adjusted multivariable multivariate cox regression reference level forest plot HR LRT likelihood ratio global Wald events complete cases"
+      },
+      {
+        "title": "Compare adjusted survival curves at selected times",
+        "image": "statistics-curves",
+        "steps": [
+          "In **Cox regression**, keep **Age** selected in the George-SCLC demo. Click **Fit Cox model**. The **Adjusted survival curves** panel opens below the forest plot.",
+          "Choose **Adjusted**, **Unadjusted** or **Both**. In the combined view solid lines represent the adjusted model and dashed lines the cluster-only model. Both use the same complete cases.",
+          "Filter **Clusters to display** and choose or type up to eight **Time points (months)**. A dash means follow-up ended before that time.",
+          "Turn on **Pointwise 95% CI** in **Plot advanced settings**. Use **Download** for the figure, curves for the displayed clusters and models, or estimates at the selected times."
+        ],
+        "note": "Each adjusted curve averages Cox predictions over the same observed covariate distribution. These are model estimates, distinct from the Kaplan–Meier curves in Clustering. The approximate intervals apply at individual times, conditional on that covariate distribution.",
+        "caption": "Each curve ends at the last follow-up in its cluster. With no covariates, only the unadjusted model is available.",
+        "keywords": "adjusted standardized survival curves Cox estimates unadjusted conditional pointwise confidence interval landmark months probability CSV prediction model CI"
+      },
+      {
+        "title": "Inspect follow-up and censoring in a Swimmer plot",
+        "image": "statistics-swimmer",
+        "steps": [
+          "The **Follow-up by sample · Swimmer plot** panel opens when you fit the Cox model. Read one line per complete case, ordered by follow-up time within each cluster.",
+          "A filled circle marks an observed event. An open circle marks the last follow-up without an observed event. Hover for the sample ID, time in months and status.",
+          "Filter with **Show clusters**. Add up to three categorical **Annotation tracks** with at most 12 categories each.",
+          "Choose **Samples per page** and select a page. The PNG and PDF include only the displayed rows."
+        ],
+        "note": "The plot uses the complete cases of the fitted model. The display filters leave the model and its sample table unchanged. A missing annotation appears in gray and the sample stays in view.",
+        "caption": "The bars show observed follow-up. Aligned annotation cells identify the categories for the same samples.",
+        "keywords": "Swimmer plot follow-up followup timeline time status events censoring censored sample ID annotation tracks pagination"
+      },
+      {
+        "title": "Check proportional hazards and export results",
+        "image": "statistics-ph",
+        "steps": [
+          "After fitting a model, open **Model diagnostics**. Select a contrast to inspect its scaled Schoenfeld residuals over time.",
+          "Look for a systematic trend. A small PH p-value can indicate a time-varying effect. Read it alongside the plot and the number of events.",
+          "Download figures next to each plot. Use **Download tables** beside the Statistics title for individual tables, or **Export results** in the sidebar for the current CSV tables, including the model estimates, tests and sample exclusions."
+        ],
+        "note": "Diagnostic p-values are unadjusted. After changing the endpoint, cluster assignment or model settings, fit the new model before downloading its results.",
+        "caption": "Each proportional hazards test refers to one coefficient in the fitted model.",
+        "keywords": "diagnostics proportional hazards PH assumption Schoenfeld residuals time trend CSV ZIP PNG PDF"
+      }
+    ]
+  },
+  "ssgsea": {
+    "summary": "Score gene sets once and explore their enrichment across samples in two views.",
+    "sections": [
+      {
+        "title": "Choose which gene sets to score",
+        "steps": [
+          "Open **ssGSEA** after clustering. SurvSig automatically scores all active gene clusters. **All Genes** includes the full list retained by Clustering.",
+          "**NES distributions** appears first in both views. **Show scored sets** filters only this plot.",
+          "Below the plot, use **Gene sets to score** to change the selection for both **Survival** and **Compare**. Clear the selection to score **All Genes** alone.",
+          "In **Scoring settings**, **Sample normalization** and **Correlation normalization** default to None. **Weight** defaults to 0.25.",
+          "With at least two scores, open **Compare**. Choose **Scored gene set** under **X · Measure** and click **Compare other sets**.",
+          "Select a ranked row and click **Use selected row as X**. Check gene overlap. Matching scan and pair methods let the scatter show the BH-adjusted p-value.",
+          "Open **Score table → Download long NES table** for one row per sample and set, sorted by score. In the Standard ZIP, **ssgsea/ssgsea_scores.csv** includes the NES columns and available Survival and Compare inputs. Full keeps these in separate tables."
+        ],
+        "note": "A normalized enrichment score (NES) reflects enrichment among a sample’s higher-expressed genes. Changing which sets you score together can change their scores.",
+        "image": "ssgsea",
+        "caption": "The two NE50 clusters and **All Genes** yield three scores per sample.",
+        "keywords": "GSEA NES violin distribution ssGSEA Compare Scoring settings sample normalization correlation normalization weight compare scores ssgsea_scores.csv ssgsea_compare_scan.csv ssGSEA long table score CSV"
+      },
+      {
+        "title": "Group samples by their scores",
+        "steps": [
+          "Open **Survival**, choose a **Gene set** and check the sample count. Cutoffs use samples with a finite NES and a valid survival endpoint.",
+          "For two groups, choose **Median**, **Single percentile** or a fixed **NES cutoff**. For three groups, choose **Two percentiles**.",
+          "For an exploratory cutoff search, choose **Automatic**. **Step** defaults to 1 percentile point through 1,000 eligible samples and 5 above that. Select 1 to repeat the original search. The grid can change the cutoff and BH-adjusted p-values.",
+          "Click **Apply grouping**. Compare the cutoff lines on the ordered and jittered plots, then check sample and event counts by group.",
+          "In **Sample processing summary**, compare **Included** with **Cox included** after fitting. Download the sample table to check the exclusion reason for each sample.",
+          "For **Multivariable Cox model**, choose up to five **Covariates**, including **ssGSEA group** if selected. Check **Reference levels** and click **Fit Cox model**."
+        ],
+        "note": "**Exclude Intermediate from survival analyses** removes the middle group from the survival curves, summary tables, heatmap and Cox model. The score profiles retain those samples.",
+        "image": "survival",
+        "caption": "Of 81 scored samples, 77 have an overall survival endpoint.",
+        "keywords": "ssGSEA Survival NES cutoff threshold Intermediate KM Cox missing samples ssgsea_groups.csv ssgsea_cox.csv model settings multivariable censor jittered scatter heatmap"
+      },
+      {
+        "title": "Read the ordered and jittered score plots",
+        "steps": [
+          "In **Survival**, select **NE GENES** and apply **Automatic** grouping.",
+          "Follow the dashed line in **Ordered NES profile**. Dots above the line belong to the High group in this example.",
+          "Compare the same cutoff in **Jittered NES scatter**. The horizontal spread helps you see where many samples have similar scores."
+        ],
+        "note": "The ordered plot uses sample rank on the horizontal axis. Horizontal position in the jittered plot has no measurement unit.",
+        "image": "nes-profiles",
+        "caption": "Both plots show the same 77 scores and the same cutoff of 0.710418. Red marks the 12 High samples.",
+        "keywords": "NES scatter jitter cutoffs profile distribution threshold high low"
+      },
+      {
+        "title": "Compare a gene set with a single gene",
+        "steps": [
+          "In **Compare**, choose **NE GENES** for Y, **Gene expression** under **X · Measure** and **TP53** for X. Select **Spearman**.",
+          "Check the paired sample count above the plot. Each dot requires finite values on both axes. Read the coefficient and two-sided p-value on the plot.",
+          "Use **Compare all genes** to rank partners. In **Scan and plot settings**, **Scan method** can differ from the pair method. **Linear trend** fits a least-squares line even for Spearman.",
+          "Choose an annotation under **Group by / Color by** to compare group distributions for each axis. Use **Group order** to arrange them."
+        ],
+        "note": "Check whether the gene contributes to the selected set. The raw p-value describes one pair. The ranking includes adjusted p-values for the scan.",
+        "image": "correlation",
+        "caption": "Across 81 paired samples, the Spearman coefficient is −0.097 and the raw p-value is 0.389.",
+        "keywords": "ssGSEA Compare correlation Spearman Pearson TP53 pairs rho plot scatter significance scan method linear trend least squares group order violin"
+      }
+    ],
+    "title": "ssGSEA",
+    "question": "How do gene set scores vary across samples?",
+    "color": "tone-ssgsea",
+    "icon": "<path d=\"M4 35h49\" opacity=\".45\" stroke-width=\"1\" stroke-dasharray=\"1 2\"/><path d=\"M4 35 9 27v-5l4-4v-5l3-4 4 5 5 4 2-3v6l7 5 8 8 5-2 5 3V35Z\" fill=\"currentColor\" opacity=\".13\" stroke=\"none\"/><path d=\"M4 35 9 27v-5l4-4v-5l3-4 4 5 5 4 2-3v6l7 5 8 8 5-2 5 3\" stroke-width=\"1.7\"/><path d=\"M5 38v8m4-8v8m2-8v8m3-8v8m3-8v8m3-8v8m7-8v8m4-8v8m5-8v8m8-8v8m5-8v8\" stroke=\"var(--other)\" stroke-width=\"1.5\"/><circle cx=\"16\" cy=\"9\" r=\"2.5\" fill=\"currentColor\" stroke=\"none\"/>"
+  },
+  "single": {
+    "summary": "Explore one gene across a cohort without preparing a gene list or running clustering.",
+    "sections": [
+      {
+        "title": "Why do the sample counts differ?",
+        "steps": [
+          "Choose TP53 under **Primary gene**. Use **From gene list** to pick a gene from an existing selection.",
+          "Check the finite measurement count above **Expression distribution and sample values**. Expand it to see individual values.",
+          "In **Survival**, choose a **Separation method** and click **Apply grouping**. Cutoffs use all finite measurements in the filtered cohort. Curves and tests also require valid time and event status.",
+          "With **Automatic**, **Step** defaults to 5 percentile points above 1,000 finite measurements and 1 otherwise. Select 1 to use the original grid. The cutoff and BH-adjusted p-values can change with the grid. Check the applied percentiles, step and test count in the export.",
+          "Check the information bar or **Survival Exclusion** in Standard’s **single_gene/gene_samples.csv** (**Exclusion** in Full’s **gene_groups.csv**). With **Two percentiles**, excluding Intermediate also removes those samples from the Cox model.",
+          "Choose up to five **Covariates**, counting **Expression group** if selected. Click **Fit Cox model**. Compare **Included** and **Cox included** under **Sample processing summary**."
+        ],
+        "note": "Both views need at least eight selected samples. Survival needs at least two valid endpoints and, for lung cohorts, eight clinical records. Check that at least two groups have usable endpoints after exclusions.",
+        "image": "single",
+        "caption": "TP53 has 81 measurements. Four samples lack a valid overall survival endpoint, leaving 77 for survival analysis.",
+        "keywords": "Gene Survival missing samples time status OS threshold cutoff TP53 gene_groups.csv gene_survival_summary.csv gene_cox.csv exclusion missing clinical records"
+      },
+      {
+        "title": "Compare two genes",
+        "steps": [
+          "Open **Compare**. X is the primary gene. Choose **Y · Partner gene** and a **Correlation method**. Read the coefficient and two-sided p-value on the scatter.",
+          "Choose an annotation under **Group by / Color by**. In **Scan and plot settings**, set **Significance stars** to **Raw p**, **BH-adjusted p** or **Off**.",
+          "Pairs without a group label appear gray. They contribute to the correlation but are omitted from two-sided Mann–Whitney tests.",
+          "Click **Compare all other genes**. Benjamini–Hochberg (BH) correction excludes the primary gene. The table shows up to 1,000 genes ranked by raw p. **Export results** includes all valid tests.",
+          "Select a row and click **Use selected row as Y**. **Swap X and Y** makes the partner primary in both **Compare** and **Survival**."
+        ],
+        "note": "Each pair needs two finite values. **Z-score display** rescales the comparison plots. Survival uses original expression.",
+        "image": "compare",
+        "caption": "The example compares TP53 and HNRNPH1 using Spearman correlation.",
+        "keywords": "Gene Compare partner X Y Pearson Spearman correlation pairs swap Z-score gene_compare_pair.csv gene_compare_samples.csv gene_compare_scan.csv scatter pairwise finite group distributions Mann Whitney missing group labels significance stars BH-adjusted p"
+      }
+    ],
+    "title": "Single Gene",
+    "question": "How does expression relate to survival?",
+    "color": "tone-single",
+    "icon": "<path d=\"M7 6v43h43\" opacity=\".35\" stroke-width=\"1\"/><path d=\"M10 41 48 13\" stroke-width=\"1.25\"/><path fill=\"currentColor\" opacity=\".10\" stroke=\"none\" d=\"m10 33 38-27v14L10 48z\"/><circle cx=\"12\" cy=\"36\" r=\"2\" stroke=\"none\" fill=\"var(--other)\"/><circle cx=\"16\" cy=\"41\" r=\"1.8\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"31\" r=\"2.4\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"21\" cy=\"35\" r=\"2\" stroke=\"none\" fill=\"var(--other)\"/><circle cx=\"23\" cy=\"26\" r=\"1.8\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"28\" cy=\"32\" r=\"2.4\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"31\" cy=\"22\" r=\"2\" stroke=\"none\" fill=\"var(--other)\"/><circle cx=\"34\" cy=\"29\" r=\"1.8\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"37\" cy=\"19\" r=\"2.4\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"38\" cy=\"12\" r=\"2\" stroke=\"none\" fill=\"var(--other)\"/><circle cx=\"42\" cy=\"23\" r=\"1.8\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"46\" cy=\"13\" r=\"2.4\" stroke=\"none\" fill=\"currentColor\"/><circle cx=\"48\" cy=\"18\" r=\"2\" stroke=\"none\" fill=\"var(--other)\"/><circle cx=\"26\" cy=\"37\" r=\"1.8\" stroke=\"none\" fill=\"currentColor\"/>"
+  },
+  "ontology": {
+    "summary": "Test a list or clusters against GO, Reactome, KEGG MEDICUS or your own GMT gene sets.",
+    "sections": [
+      {
+        "title": "Run enrichment for a gene list",
+        "steps": [
+          "Select at least ten genes in **Genes Handling** or **Gene Set Finder**. In **Ontology**, choose **Gene List**.",
+          "Choose **Gene Ontology** under **Database** and **Biological Process (BP)** under **GO aspect**.",
+          "Open **Gene mapping and background**. If **Run enrichment** is disabled, check for groups with no annotations or groups equal to their background.",
+          "Review **Enrichment settings** and click **Run enrichment**. A term needs at least one overlap and, by default, 10–500 genes in the annotated background."
+        ],
+        "note": "SurvSig uses a one-sided hypergeometric test for each eligible term. The database determines which genes have annotations and which terms are tested.",
+        "image": "ontology",
+        "caption": "All 50 input genes map, 49 have BP annotations and the BP background contains 16,358 IDs.",
+        "keywords": "Gene Ontology GO BP MF CC ALL KEGG biological process annotations pathways ontology_go_bp_list_terms.csv enrichment settings no results hypergeometric"
+      },
+      {
+        "title": "Choose a background for clusters",
+        "steps": [
+          "Choose **Gene Clusters** and select the groups to test. If disabled, enable gene clustering in **Clustering** or use a list with cluster labels.",
+          "Keep **Measured cohort genes** to compare each cluster with the annotated genes in the cohort.",
+          "Choose **Selected gene list** to compare each cluster with the full selection, including hidden groups and genes omitted during clustering."
+        ],
+        "note": "Each test counts unique annotated Entrez IDs. **GeneRatio** is the fraction of these IDs in the query that overlap the term. **BgRatio** is the corresponding fraction in the background. Coverage can differ by database or GO aspect.",
+        "image": "ontology-background",
+        "caption": "The two 25-gene clusters share the same cohort background for BP.",
+        "keywords": "GO background universe Entrez mapped annotated ontology_go_bp_clusters_list_mapping.csv ontology_go_bp_clusters_cohort_mapping.csv GeneRatio BgRatio Count annotated IDs"
+      },
+      {
+        "title": "Run Reactome pathway enrichment",
+        "steps": [
+          "Start the **George-SCLC** NE50 demo. In **Ontology**, choose **Gene Clusters** and keep both 25-gene groups.",
+          "Select **Reactome** under **Database** and **Measured cohort genes** as the background. Check the reference release and annotated gene counts.",
+          "Click **Run enrichment**. For a single list, choose **Gene List** instead. Changing the background or testing the combined list changes the question and can change which pathways pass."
+        ],
+        "note": "Reactome includes human pathways at all levels. Related parent and child pathways often share genes. The selected list background is available only for gene clusters.",
+        "image": "reactome",
+        "caption": "With Reactome release 98, 32 of the 50 demo genes have pathway annotations and the background contains 10,952 annotated IDs.",
+        "keywords": "Reactome pathway database R-HSA all levels Entrez release reference GO Gene Clusters"
+      },
+      {
+        "title": "Check which Reactome pathways passed",
+        "steps": [
+          "Read **tests** as the number of pathway and group combinations tested. The same pathway may appear in both groups.",
+          "**Top terms per cluster** selects passing pathways by adjusted p-value in each group. **Order by** sorts the combined set for display.",
+          "Compare dots and bars on the same row. Filled marks pass the filters. An outline marks a tested overlap outside the cutoffs.",
+          "Select a row in **Results** to inspect the genes. Use **All tested** to check pathways that missed a cutoff."
+        ],
+        "note": "Display settings leave the tests unchanged. With more than 25 distinct terms, use **Plot page** to move both charts together. Save the settings CSV for the database, release, background and adjustment.",
+        "image": "reactome-plots",
+        "caption": "The NE50 groups yield 207 tests and 15 passing results. The default top ten per group show 12 distinct pathways.",
+        "keywords": "Reactome results dot plot bar plot count correction gene ratio top terms plot page order by"
+      },
+      {
+        "title": "Run KEGG MEDICUS enrichment",
+        "steps": [
+          "Start the **George-SCLC** NE50 demo. In **Ontology**, choose **Gene List** and select **KEGG MEDICUS** under **Database**.",
+          "Check **Annotated genes** and **Background IDs**. Click **Run enrichment** to test the list against the installed human MSigDB collection.",
+          "For separate groups, choose **Gene Clusters**, select the clusters and background, then run again. Each group has its own correction."
+        ],
+        "note": "**KEGG MEDICUS** uses MSigDB gene sets. **KEGG Pathways** appears separately when a local human hsa reference is installed. **KEGG Mapper Search** is an independent lookup.",
+        "image": "medicus",
+        "caption": "In MSigDB 2026.2.Hs, 14 of the 50 demo genes have MEDICUS annotations. The cohort background contains 3,798 annotated IDs.",
+        "keywords": "KEGG MEDICUS MSigDB C2 CP KEGG_MEDICUS reference variant pathogen environmental factor 790 pathways hsa annotation database"
+      },
+      {
+        "title": "Inspect a MEDICUS result",
+        "steps": [
+          "Read the overlap on the bar plot. In **Gene List**, the dot position gives the fraction of annotated input IDs in the set.",
+          "Choose **All tested** under **Results**. Search by label or original **KEGG_MEDICUS_** identifier and select a row to inspect the overlapping genes.",
+          "Use **Export results** to save all tests, gene mapping and settings. The settings include the release, source, checksum, attribution and license."
+        ],
+        "note": "An overlap alone cannot establish pathway activation or a clinical condition. KEGG MEDICUS © 2009–2023 Kanehisa Laboratories via MSigDB, CC BY-SA 4.0. SurvSig indexes memberships and reformats labels.",
+        "image": "medicus-plots",
+        "caption": "One of 33 tests passes the default filters. The two overlapping IDs account for 2 of 14 annotated input IDs.",
+        "keywords": "MEDICUS results overlap p value adjusted multiple testing GeneRatio ontology_kegg_medicus_list_terms.csv ontology_kegg_medicus_list_settings.csv"
+      },
+      {
+        "title": "Check the term size limits",
+        "steps": [
+          "Open **Enrichment settings**. Set **Minimum term size** and **Maximum term size** between 1 and 1,000. The defaults are 10 and 500.",
+          "Size counts the set’s distinct annotated IDs in the chosen background. A small **Selected gene list** can leave very few IDs per set.",
+          "Check the exclusions above the results. The settings CSV reports **BelowMinSize** and **AboveMaxSize** for each group. A set that overlaps two groups can count twice."
+        ],
+        "note": "Choose limits appropriate for the analysis before interpreting results. Changing the tested sets changes the multiple-testing correction. The ten-gene minimum for opening an enrichment analysis applies to the full input list.",
+        "image": "term-size",
+        "caption": "With both NE50 clusters and the selected list as background, all 49 overlapping MEDICUS set–group pairs fall below ten genes.",
+        "keywords": "Minimum term size Maximum term size too small excluded empty no terms overlap filters size cutoff background settings"
+      },
+      {
+        "title": "Upload custom gene sets from a GMT file",
+        "steps": [
+          "Select your input genes in the sidebar. In **Ontology**, choose **Custom gene sets** under **Database**. The uploaded collection supplies the reference sets.",
+          "Use **Example GMT (HGNC symbols)** as a template. Save UTF-8 text with one set per line and no header. Separate the unique set name, description and each gene with tabs. The description field can be empty.",
+          "Choose **HGNC symbols** or **Entrez IDs** for the whole file. Upload the .gmt file and check the retained sets, unmapped entries and duplicate pairs."
+        ],
+        "note": "Use exact approved human symbols or positive Entrez IDs in the local HGNC dictionary. Limits are 10 MiB, 10,000 sets, 100,000 entries per set and 1,000,000 entries in total. The upload stays in your session.",
+        "image": "custom-gmt",
+        "caption": "The example contains three sets with 54 unique IDs. Of the 50 demo genes, 24 are in this collection.",
+        "keywords": "GMT gene set library Custom gene sets .gmt example download private upload name description tabs UTF8 HGNC Entrez IDs duplicates missing"
+      },
+      {
+        "title": "Interpret custom enrichment and replace a GMT file",
+        "steps": [
+          "Run **Gene List** or **Gene Clusters**. The background contains only genes from the chosen population that occur in the uploaded collection.",
+          "If a group equals its background, no test is possible. Check **Gene mapping and background** and use a collection that covers the intended background.",
+          "Keep the original GMT separately. Its checksum and mapping counts appear in **analysis_settings.csv** in Standard and in the dedicated settings CSV in Full. Neither the results ZIP nor the session file contains the GMT.",
+          "Remove the file with the × button or **Clear retained GMT** after switching tabs. Replacing the file clears its previous results."
+        ],
+        "note": "The example sets illustrate the format and deliberately overlap the demo genes. They have no biological interpretation. When q-values cannot be estimated, only the p-value filters apply.",
+        "image": "custom-plots",
+        "caption": "Two sets overlap the list, each with 12 of the 24 annotated genes. The third contributes to the background only.",
+        "keywords": "Custom GMT retention privacy remove clear reference file checksum SHA256 q value no annotations upload ontology_custom_list_terms.csv ontology_custom_list_mapping.csv ontology_custom_list_settings.csv"
+      },
+      {
+        "title": "Open KEGG Mapper with a gene list",
+        "steps": [
+          "Expand **KEGG Mapper Search** in **Ontology**. In **Gene Clusters**, select the cluster to inspect.",
+          "Copy the displayed gene symbols or select **Download symbols (TXT)**. The list includes symbols without annotations in the current database.",
+          "Click **Open KEGG Mapper Search**, choose **hsa** on the external site and paste the list yourself."
+        ],
+        "note": "The link sends no genes to KEGG. Mapper works with fewer than ten genes. Classic **KEGG Pathways** enrichment requires a local human hsa reference. **KEGG MEDICUS** uses its own collection.",
+        "image": "mapper",
+        "caption": "The Mapper panel offers the 25 NE gene symbols independently of the Reactome enrichment result.",
+        "keywords": "KEGG Mapper Search hsa symbol export download TXT copy paste human genes local import"
+      },
+      {
+        "title": "Read the dot and bar plots",
+        "steps": [
+          "Follow a term across both plots. Bar length and filled dot area show the overlap count. Dot color shows the adjusted p-value, or the raw p-value with **P-value adjustment** set to **None**.",
+          "In **Gene List**, the x-axis shows **GeneRatio**. In **Gene Clusters**, filled marks pass the filters, outlines fall outside the cutoffs and blanks indicate untested combinations.",
+          "Choose **All tested** and select a row to inspect overlapping genes and Entrez IDs. Search covers all pages. Each page shows up to 250 rows and the CSV includes all tested terms. If no rows appear, clear **Search term or ID**.",
+          "In **Plot advanced settings**, choose a palette, **Legend position** and **Count position** separately for each plot."
+        ],
+        "note": "SurvSig adjusts p-values within each group and database or GO aspect. Both raw and adjusted p-values must pass **P cutoff**. **Q cutoff** applies when a q-value estimate is available.",
+        "image": "enrichment",
+        "caption": "Five terms per cluster give ten displayed terms. Of 1,403 tests, 170 passed the filters.",
+        "keywords": "GO GeneRatio count q value adjusted p correction bar dot ontology_go_bp_clusters_cohort_terms.csv ontology_go_bp_clusters_list_terms.csv multiple testing"
+      }
+    ],
+    "title": "Ontology",
+    "question": "Which processes and pathways are enriched?",
+    "color": "tone-ontology",
+    "icon": "<path stroke-width=\"1.1\" opacity=\".64\" d=\"m9 14 12 11 8-17-20 6 1 24 11-13 7 20-18-7m11-13 20 7-13 13 19 1-6-14 6-14-18-10 12 24M21 25l26-7\"/><circle cx=\"9\" cy=\"14\" r=\"3.8\" fill=\"var(--other)\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"21\" cy=\"25\" r=\"6\" fill=\"currentColor\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"29\" cy=\"8\" r=\"2.8\" fill=\"var(--other)\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"10\" cy=\"38\" r=\"3\" fill=\"var(--other)\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"28\" cy=\"45\" r=\"4.7\" fill=\"currentColor\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"41\" cy=\"32\" r=\"5\" fill=\"var(--other)\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"47\" cy=\"46\" r=\"2\" fill=\"var(--other)\" stroke=\"var(--pale)\" stroke-width=\"1\"/><circle cx=\"47\" cy=\"18\" r=\"3.3\" fill=\"currentColor\" stroke=\"var(--pale)\" stroke-width=\"1\"/>"
+  },
+  "plots": {
+    "summary": "Adjust figures, export result tables and include a session for later use.",
+    "sections": [
+      {
+        "title": "Customize a figure",
+        "steps": [
+          "Open **Plot advanced settings** to adjust markers or borders. Use **Group colors** to coordinate related plots.",
+          "For Ontology clusters, edit **Group coloring**. To use these colors on the bar plot, set **Color palette** to **Group colors**.",
+          "On Kaplan–Meier plots, change curve width, toggle axis ticks and resize or hide censor marks (+). Choose the p-value position and, for two groups, the HR position.",
+          "For heatmaps, open **Advanced heatmap settings** in Clustering or **Plot advanced settings** in ssGSEA. Adjust the aspect ratio and scale position in **Layout and legends**.",
+          "Heatmap cell grids start off. Open **Borders** to enable them separately for the matrix and annotations."
+        ],
+        "note": "Use **Reset to defaults** for the current plot. On the Clustering heatmap this also restores the annotation colors. Use **Reset group colors** separately for shared cluster colors.",
+        "image": "plot-tools",
+        "caption": "Use the controls beside each figure to customize it.",
+        "keywords": "advanced heatmap settings plot settings group colors palette legend label rotation font size grid aspect ratio scatter censor ticks expression color scale annotation heatmap cell grid size labels advanced settings"
+      },
+      {
+        "title": "Show, resize and rotate gene and sample names",
+        "steps": [
+          "Open **Advanced heatmap settings** in Clustering or **Plot advanced settings** beside the ssGSEA Survival heatmap. Expand **Label sizes and rotation**.",
+          "Under **Gene labels**, **Auto** displays names for up to 100 genes and can skip labels for spacing. Select **Show** to include every gene, even above 100. Choose **Hide** to turn the names off.",
+          "**Sample labels** starts on **Hide**. Choose **Show** to place sample IDs below the heatmap. They start at 90°.",
+          "Set **Gene names (pt)** and **Sample names (pt)** separately. Clear a size to return to automatic sizing. Use **Gene name rotation** and **Sample name rotation** to turn the individual labels.",
+          "Use the separate cluster and annotation controls for group titles and annotation tracks."
+        ],
+        "note": "These settings apply to the preview, PNG and PDF without changing the order. For crowded labels, try smaller type or adjust the aspect ratio under **Layout and legends**.",
+        "image": "heatmap-labels",
+        "caption": "The example shows sample IDs at 90° and gene names at 0°. Both font sizes are automatic.",
+        "keywords": "heatmap sample labels gene labels gene name sample ID label sizes and rotation font size angle Auto Hide Show 100 genes ssGSEA Clustering legend titles text orientation"
+      },
+      {
+        "title": "Make more room for a long gene cluster name",
+        "steps": [
+          "In the demo heatmap, look for **NON-NE GENES** along the left edge. Set **Gene cluster rotation** to **0°** to read it horizontally.",
+          "Switch to **Auto** to allow a vertical label. Compare the space available for the sample columns in the two examples.",
+          "For a wider plot, adjust the aspect ratio under **Layout and legends**. You can move the expression scale and annotation legends there too."
+        ],
+        "note": "Both examples use the same data. The colored sample strip and cluster order stay in place.",
+        "image": "heatmap-horizontal",
+        "caption": "0° · Horizontal gene cluster names.",
+        "comparison": {
+          "image": "heatmap",
+          "caption": "Auto · Rotated gene cluster names.",
+          "crop": [
+            173,
+            627,
+            320,
+            466
+          ]
+        },
+        "keywords": "heatmap wide aspect ratio crowding names size scale layout annotation legends auto rotation NON-NE GENES"
+      },
+      {
+        "title": "Save figures and export Standard results",
+        "steps": [
+          "Scatter and distribution plots stay interactive through 1,000,000 points. Five sets with 5,000 scores each give 25,000 points. Larger interactive plots use WebGL. Above one million points the preview is static. Statistics and exports keep all eligible data.",
+          "Choose **Download** beside the figure to save a PNG or PDF with the current settings. Clustering’s 3D scatter plots also offer a static SVG.",
+          "For NMF consensus, use **Download PDF**. Above 2,000 samples the preview is static. Above 2,048 samples, the preview averages blocks. Download the full-resolution image and sample order for individual cells.",
+          "Open **Export results** in the sidebar. Keep **Standard** for combined tables in folders. Choose the available analysis sections and optionally **Include expression matrix** for the values used by the heatmap.",
+          "Choose a package name and click **Download Results**. In the ZIP, **files.csv** describes each file and gives the publication DOI. Check **clustering/clustering_settings.csv** for applied parameters and failures.",
+          "Use **clustering/samples.csv** for labels, annotations and survival eligibility. With at least two eligible groups, survival tables are available even before drawing a PanCancer heatmap. **analysis_settings.csv** collects available processing counts, Finder, association and enrichment details."
+        ],
+        "note": "Save figures separately. An Ontology figure shows the current page, while its terms CSV includes all tested rows.",
+        "image": "download",
+        "caption": "Standard omits the expression matrix by default. Include session file adds a reusable JSON when a gene list is available.",
+        "keywords": "PNG PDF ZIP CSV export download SVG download results package archive Standard expression matrix analysis_settings.csv files.csv"
+      },
+      {
+        "title": "Export Full results or omit the session file",
+        "steps": [
+          "Select **Full** to keep the original CSV filenames in one folder. Choose the sections you need. Available matrices, coordinates, threshold scans and detailed diagnostics are included for those sections.",
+          "In either format, leave **Include session file** on to reload the ZIP later. The session contains the active gene list and available cluster assignments even if you deselect the clustering results.",
+          "Turn it off for a CSV-only ZIP. Select at least one results section and click **Download Results**. If a section is missing, run the analysis for the current inputs first."
+        ],
+        "note": "Result tables can contain sample IDs and clinical values even when the session file is off. Review the selected sections before sharing. Only the JSON can restore a session.",
+        "image": "full-export",
+        "caption": "Full keeps the individual CSV tables. Figures still download separately from each plot.",
+        "keywords": "Full original legacy format matrices CSV diagnostic ZIP Include session file Load session privacy"
+      }
+    ],
+    "title": "Plots & downloads",
+    "question": "Customize figures and export results.",
+    "color": "tone-plots",
+    "icon": "<path d=\"M29 46H8V8h37v13\"/><path d=\"M16 34v-9m8 9V16m8 9v-5\" stroke=\"var(--other)\" stroke-width=\"4\"/><path d=\"M43 28v18m-8-8 8 8 8-8M35 51h16\" stroke-width=\"3\"/>"
+  },
+  "methods": {
+    "summary": "Check which statistic or filter produced the result you see.",
+    "sections": [
+      {
+        "title": "Why can the p-values differ?",
+        "steps": [
+          "After **Apply grouping**, check group sizes and event counts. **Automatic** chooses the first cutoff with the smallest raw log-rank p-value. BH correction covers all tested percentiles.",
+          "Two-group Kaplan–Meier plots in **Clustering**, **ssGSEA** and **Single Gene** show **Cox Wald p** and the hazard ratio (HR). The label **HR (A vs B)** puts the higher estimated hazard first.",
+          "With three or more groups the curve shows the overall log-rank p-value. Pairwise tables use log-rank tests and compare the first group with the second. Reversing the comparison gives the reciprocal HR."
+        ],
+        "note": "Automatic cutoff selection is exploratory. The same cohort supplies the threshold and the group comparison.",
+        "image": "cutoff",
+        "caption": "At the 85th percentile, the Low group has 44 events in 65 samples. The High group has 4 events in 12 samples.",
+        "keywords": "cutoff scan percentile automatic raw log-rank p adjusted Benjamini Hochberg BH FDR Cox Wald hazard ratio HR KM Kaplan Meier gene_threshold_scan.csv ssgsea_threshold_scan.csv gene_pairwise.csv ssgsea_pairwise.csv logrank"
+      },
+      {
+        "title": "Read the automatic cutoff scan",
+        "steps": [
+          "In ssGSEA Survival, apply **Automatic** grouping to **NE GENES**. Scroll to **Raw and BH-adjusted p-values by cutoff**.",
+          "Locate the yellow point on the blue curve. It marks the first minimum raw log-rank p-value. Read the adjusted value at the same percentile.",
+          "Open **Threshold scan table** for percentiles, cutoffs, p-values and hazard ratios. The **Single Gene** scan also lists group sizes. In ssGSEA, read the selected group sizes above the plots.",
+          "Scan HR compares High with Low. The scan uses a penalized Cox fit for ssGSEA and an unpenalized fit for Single Gene.",
+          "If the scan fails, SurvSig tries the 50th, 25th and 75th percentiles in order. A fallback split has no scan p-values."
+        ],
+        "note": "Values equal to the cutoff enter Low for **Median** and fallback splits, and High for a successful scan, **Single percentile** or a fixed cutoff. **Two percentiles** includes both boundaries in Intermediate.",
+        "image": "cutoff-scan",
+        "caption": "At the 85th percentile, the raw p-value is 0.01634. Adjustment across the 81 tested percentiles gives 0.27722.",
+        "keywords": "scan cutoff automatic threshold log rank p correction Benjamini Hochberg adjusted BH FDR multiple testing tie equality boundary fallback Intermediate Low High"
+      },
+      {
+        "title": "Why does the Cox model use fewer samples?",
+        "steps": [
+          "In **ssGSEA** or **Single Gene**, apply the survival grouping first. In **Statistics**, start from the sample clusters and choose **Cox regression**.",
+          "For **ssGSEA**, use finite scores with a valid endpoint for cutoffs. **Single Gene** calculates cutoffs from all finite measurements and then filters for valid endpoints. Excluding Intermediate also removes that group from Cox.",
+          "Check **Reference levels** and **Covariates**. Statistics shows category counts among complete cases. Single Gene and ssGSEA show counts before this filter and allow up to five terms including the group.",
+          "Click **Fit Cox model**. Read the complete case and event counts above the forest plot before comparing estimates."
+        ],
+        "note": "The model requires data for every included covariate. Check the category filters in Model settings and whether you excluded the Intermediate group.",
+        "image": "cox-cases",
+        "caption": "Of 81 scored samples, 77 have a valid endpoint. With these five covariates, 73 complete cases and 44 events remain.",
+        "keywords": "Cox multivariate multivariable complete cases covariates fewer missing samples events forest plot reference levels exclusion model"
+      },
+      {
+        "title": "How to cite SurvSig",
+        "steps": [
+          "Open **Export results**. Click **Nemes et al. (2025)** next to **Cite SurvSig** to open the article. The reference is also shown below.",
+          "Report the cohort and its source, filters, endpoint, gene list and settings. For enrichment, cite the database you used and give its release.",
+          "Save the results ZIP with the analysis. It records the publication DOI in **files.csv** and the applied clustering parameters in **clustering_settings.csv** when available."
+        ],
+        "note": "Describe the software and settings you actually used. The article covers the original implementation. The Remastered application uses updated software and reference data.",
+        "image": "citation",
+        "caption": "The sidebar provides a direct link to the original article next to the download controls.",
+        "keywords": "citation methods reference DOI Nemes reproducibility publication paper software versions",
+        "example": "Nemes K, et al. SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms. Comput Struct Biotechnol J. 2025;27:2574–2583. doi:10.1016/j.csbj.2025.06.010."
+      },
+      {
+        "title": "Why can the top gene be excluded?",
+        "steps": [
+          "On the SVD plot, locate the dashed line at K and use the **Sent** and **Excluded** colors to check the final selection.",
+          "Choose TRIAP1 under **Reference gene** to inspect its expression distribution.",
+          "Search for TRIAP1 under **Ranked genes** and check **Variance** and **Reason**. If the result is missing, choose **All** and clear the search."
+        ],
+        "note": "A high rank puts the gene on the candidate list. The variance filter can still exclude it. Sorting or searching the table leaves the transferred list unchanged.",
+        "image": "finder-plot",
+        "caption": "TRIAP1 ranks first in this example but falls below the variance threshold.",
+        "keywords": "exclusion variance ranking TRIAP1 finder_ranking.csv finder_exclusions.csv SVD"
+      }
+    ],
+    "title": "Methods & troubleshooting",
+    "question": "Check sample counts, cutoffs and p-values.",
+    "color": "tone-methods",
+    "icon": "<circle cx=\"23\" cy=\"23\" r=\"16.5\"/><path d=\"m35 35 14 14\" stroke-width=\"5\"/><path d=\"M11 22h7v7h10v5h5\" stroke=\"var(--other)\"/><path d=\"M11 16h11v5h9v5h6\" stroke=\"currentColor\"/>"
+  }
+}

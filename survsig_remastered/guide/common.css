@@ -1,0 +1,51 @@
+.guide {
+  container-type: inline-size;
+  color-scheme: light;
+  /* Use the app's logo colours, including when a guide renders on its own. */
+  --ink: var(--survsig-navy, #003366);
+  --blue: var(--survsig-blue, #009ee2);
+  --red: var(--survsig-red, #ff3131);
+  --text: #254760;
+  --muted: #49667e;
+  --link: #005fa8;
+  --line: #cddfea;
+  --sidebar: #e6f0fa;
+  --highlight: #def2ff;
+  --soft: #f2f8fd;
+  --accent: var(--survsig-blue-dark, #0086c0);
+  --other: var(--red);
+  --pale: var(--sidebar);
+  font: 16px/1.48 Arial, "DejaVu Sans", sans-serif;
+  color: var(--ink);
+  max-width: 1230px;
+  margin: 0 auto;
+  padding: 8px 3px 4rem;
+  overflow-wrap: anywhere;
+}
+* { box-sizing: border-box; }
+h1,h2,h3,p,figure,ol { margin: 0; }
+button,select,input { font: inherit; color: inherit; }
+button,summary,select { cursor: pointer; }
+button {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+h1:focus,h2:focus { outline: none; }
+[hidden] { display: none!important; }
+.tone-single, .tone-ontology { --pale: var(--highlight); }
+.tone-cluster, .tone-finder { --accent: var(--link); }
+.tone-ssgsea, .tone-handling { --pale: #eaf6ff; }
+.tone-finder { --other: var(--blue); }
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+  height: auto;
+  width: clamp(68px,7cqw,96px);
+}
+.icon svg { width: 100%; height: auto; }
+@media(prefers-reduced-motion:reduce){* { transition: none!important; }}

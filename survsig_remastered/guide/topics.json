@@ -859,15 +859,14 @@
       {
         "title": "How to cite SurvSig",
         "steps": [
-          "Open **Export results**. Click **Nemes et al. (2025)** next to **Cite SurvSig** to open the article. The reference is also shown below.",
+          "Choose **Copy citation** at the top of Help or on the welcome screen. Click the DOI to open the article. You can also find the article under **Export results**.",
           "Report the cohort and its source, filters, endpoint, gene list and settings. For enrichment, cite the database you used and give its release.",
           "Save the results ZIP with the analysis. It records the publication DOI in **files.csv** and the applied clustering parameters in **clustering_settings.csv** when available."
         ],
         "note": "Describe the software and settings you actually used. The article covers the original implementation. The Remastered application uses updated software and reference data.",
         "image": "citation",
         "caption": "The sidebar provides a direct link to the original article next to the download controls.",
-        "keywords": "citation methods reference DOI Nemes reproducibility publication paper software versions",
-        "example": "Nemes K, et al. SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms. Comput Struct Biotechnol J. 2025;27:2574–2583. doi:10.1016/j.csbj.2025.06.010."
+        "keywords": "citation methods reference DOI Nemes reproducibility publication paper software versions"
       },
       {
         "title": "Why can the top gene be excluded?",

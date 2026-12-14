@@ -7,6 +7,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     return;
   }
 
+  const citation = bindCitation(root);
   const {topics, frames} = data;
   const byId = id => root.querySelector("#" + id);
   const article = byId("article");
@@ -178,6 +179,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     keywords: " " + normalize(section.keywords || "") + " ",
     words: normalize([topic.title, section.keywords, section.title, ...section.steps,
       section.note, section.caption, section.example,
+      section.image === "citation" ? citation : "",
       section.references ? data.studies.flatMap(study => Object.values(study)).join(" ") : ""
     ].join(" ")).split(" ")
   })));

@@ -48,4 +48,59 @@ h1:focus,h2:focus { outline: none; }
   width: clamp(68px,7cqw,96px);
 }
 .icon svg { width: 100%; height: auto; }
+.citation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 22px;
+  margin: 18px 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+}
+.citation h2, .copy-reference {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.25;
+}
+.citation h2 { font-size: 18px; letter-spacing: -.025em; }
+.citation h2 svg { width: 25px; color: var(--accent); }
+.reference, .copy-manually { font-size: 14.5px; color: var(--text); }
+.reference strong { color: var(--ink); }
+.reference a { color: var(--link); text-underline-offset: 3px; }
+.reference a:hover { color: var(--ink); }
+.copy-reference {
+  min-width: 154px;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: white;
+  background: var(--ink);
+  border-radius: 9px;
+  padding: 11px 14px;
+}
+.copy-reference svg { width: 18px; }
+.copy-reference:hover { background: var(--link); }
+.copy-manually { grid-column: 1 / -1; }
+.copy-manually textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+@container (max-width: 900px) {
+  .citation { grid-template-columns: 1fr auto; padding: 14px; gap: 10px; }
+  .reference { grid-column: 1 / -1; }
+  .copy-reference { grid-area: 1 / 2; }
+}
+@container (max-width: 340px) {
+  .citation { grid-template-columns: 1fr; }
+  .copy-reference { grid-area: auto; justify-self: start; }
+}
 @media(prefers-reduced-motion:reduce){* { transition: none!important; }}

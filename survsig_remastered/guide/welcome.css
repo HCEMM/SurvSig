@@ -6,7 +6,9 @@ h1 {
   display: grid;
   grid-template-columns: 29% 1fr;
   gap: 18px;
+  margin-bottom: 18px;
 }
+.explore .citation { grid-column: 1 / -1; margin: 0; }
 .lead {
   padding: 27px 0;
   border-radius: 22px;
@@ -110,9 +112,6 @@ h1 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  padding-top: 22px;
-  margin-top: 25px;
-  border-top: 1px solid var(--line);
 }
 #resources .card {
   padding: 13px 20px;
@@ -145,6 +144,7 @@ h1 {
 }
 @container (max-width: 999px) {
   .explore { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .explore .citation { grid-row: 2; }
   .lead {
     display: grid;
     grid-template-columns: 58% 42%;
@@ -180,8 +180,6 @@ h1 {
   .icon { width: 64px; }
   #resources {
     gap: 12px;
-    margin-top: 19px;
-    padding-top: 12px;
   }
   #resources .card {
     gap: 14px;

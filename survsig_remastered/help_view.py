@@ -8,6 +8,7 @@ from pathlib import Path
 import streamlit as st
 
 from .cohort_references import guide_references
+from .results_export import SURVSIG_DOI
 from .ui import bundled_text
 
 GUIDE = Path(__file__).resolve().with_name("guide")
@@ -39,9 +40,10 @@ def guide_component(name: str):
     def source(filename: str) -> str:
         return bundled_text(GUIDE / filename)
 
+    citation = source("citation.html").format(doi=SURVSIG_DOI)
     return st.components.v2.component(
         f"survsig_{name}",
-        html=source(f"{name}.html"),
+        html=source(f"{name}.html").replace("<!-- citation -->", citation),
         css=source("common.css") + source(f"{name}.css"),
         js=source("common.js") + source(f"{name}.js"),
     )

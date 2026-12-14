@@ -9,6 +9,7 @@ from streamlit.components.v2.bidi_component.main import _make_trigger_id
 from streamlit.testing.v1 import AppTest
 
 from survsig_remastered import help_view
+from survsig_remastered.results_export import SURVSIG_DOI
 
 
 GUIDE_APP = """
@@ -60,6 +61,22 @@ def test_empty_view_has_only_public_shortcuts_no_screenshots_or_old_notices(tmp_
     cards = json.loads(welcome.json)["cards"]
     assert set(cards) == {"single", "cluster", "statistics", "ssgsea", "handling", "finder", "ontology", "plots", "methods"}
     assert all(set(card) == {"title", "question", "color", "icon"} for card in cards.values())
+
+
+def test_welcome_and_help_share_one_visible_publication_and_copy_action():
+    app = AppTest.from_string(GUIDE_APP).run()
+    welcome = _component(app, "welcome").html_content
+    _send_event(app, _component(app, "welcome"), "topic", "methods")
+    manual = _component(app, "manual").html_content
+    citation = (help_view.GUIDE / "citation.html").read_text().format(doi=SURVSIG_DOI)
+    for html in (welcome, manual):
+        assert html.count(citation) == 1
+        assert html.count("Copy citation") == 1
+        assert f'href="https://doi.org/{SURVSIG_DOI}"' in html
+        assert "Nemes K, et al." in html
+        assert "2025;27:2574–2583" in html
+    assert manual.index(citation) < manual.index('id="chapters"')
+    assert welcome.index(citation) < welcome.index('id="resources"')
 
 
 @pytest.mark.parametrize("finder", [False, True])

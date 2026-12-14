@@ -167,7 +167,8 @@ def render_cohort_selector(root: Path) -> tuple[CohortData | None, tuple]:
     return data, (cohort, tumor_types, exclude)
 
 
-def render_global_subtypes(data: CohortData, scope: tuple, *, filters: dict | None = None, root=None) -> CohortData | None:
+def render_global_subtypes(data: CohortData, scope: tuple, *, filters: dict | None = None, root=None,
+                           report_workload=None) -> CohortData | None:
     panel = st.sidebar.expander("Subtype selection", expanded=False)
     if filters is not None:
         filters.clear()
@@ -175,7 +176,7 @@ def render_global_subtypes(data: CohortData, scope: tuple, *, filters: dict | No
             filters["tumor_types"] = scope[1]
         elif data.cohort in ("Alcala-Carcinoid", "Rousseaux-Mixed(non-NE)"):
             filters["exclude_LC" if data.cohort == "Alcala-Carcinoid" else "exclude_NTL"] = scope[2]
-    return render_subtype_filter(data, scope, panel, filters=filters, root=root)
+    return render_subtype_filter(data, scope, panel, filters=filters, root=root, report_workload=report_workload)
 
 
 def start_demo() -> None:
@@ -209,7 +210,8 @@ def render_gene_source() -> str:
     return _SOURCES[choice or "My list"]
 
 
-def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dict | None = None, root=None) -> CohortData | None:
+def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dict | None = None, root=None,
+                          report_workload=None) -> CohortData | None:
     persistence = "page" if scope and scope[0] == "finder_reference" else None
     mode = panel.radio(
         "Combine fields", ("OR", "AND"), horizontal=True,
@@ -248,6 +250,8 @@ def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dic
             st.info(notice)
         return None
     if n and not persistence:
+        if report_workload is not None:
+            report_workload(n)
         summary.caption(f"Up to **{gene_limit(n):,} genes** for this selection",
                         help=f"The selected samples and genes can span up to {MAX_MATRIX_VALUES:,} values. "
                              "Samples without survival data count towards this limit.")

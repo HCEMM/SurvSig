@@ -37,6 +37,30 @@ def _navigation():
     return dict(zip(TABS, st.tabs(TABS, key=TABS_KEY, on_change="rerun")))
 
 
+def _workload_reporter(tabs):
+    """Use one banner while the filtered cohort loads and after mapping the list."""
+    from survsig_remastered.large_data import workload_notice
+
+    active = next((tab for name, tab in tabs.items() if tab.open and name != HELP_LABEL), None)
+    if active is None:
+        return None
+    slot = active.empty()
+    previous = None
+
+    def report(samples=0, genes=0):
+        nonlocal previous
+        message = workload_notice(samples, genes)
+        if message == previous:
+            return
+        if message:
+            slot.warning(message, icon=":material/schedule:")
+        else:
+            slot.empty()
+        previous = message
+
+    return report
+
+
 def main() -> None:
     assets = PROJECT_ROOT / "assets"
     default = assets if assets.is_dir() else Path.home() / "SurvSig"
@@ -83,6 +107,8 @@ def main() -> None:
         with tabs["Help"]:
             render_help()
 
+    report_workload = _workload_reporter(tabs)
+
     try:
         data, scope = render_cohort_selector(legacy_root)
     except (OSError, ValueError) as exc:
@@ -91,7 +117,9 @@ def main() -> None:
 
     filters = {}
     try:
-        filtered = render_global_subtypes(data, scope, filters=filters, root=legacy_root) if data is not None else None
+        filtered = render_global_subtypes(
+            data, scope, filters=filters, root=legacy_root, report_workload=report_workload,
+        ) if data is not None else None
     except (OSError, ValueError) as exc:
         st.error(f"Cannot load the selection. {exc}")
         filtered = None
@@ -117,7 +145,7 @@ def main() -> None:
         st.warning("No samples match the global subtype selection.")
         return
 
-    render_analysis_tabs(tabs, filtered, legacy_root, gene_source, filters=filters)
+    render_analysis_tabs(tabs, filtered, legacy_root, gene_source, filters=filters, report_workload=report_workload)
 
 
 if __name__ == "__main__":

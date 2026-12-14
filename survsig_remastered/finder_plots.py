@@ -52,7 +52,7 @@ def _points(fig, table, x, y, hover, palette, details=None, *, score_curve=False
         ))
 
 
-def _scores(rows, options, k, palette):
+def _scores(rows, options, k, palette, elbow_rank):
     label = "F statistic" if options.f_ranking else "Score"
     x = rows.Rank.to_numpy(dtype=np.int32)
     y = rows.Score.to_numpy(dtype=float, na_value=np.nan)
@@ -66,7 +66,7 @@ def _scores(rows, options, k, palette):
     if use_static(len(rows)):
         return DensePlot("ranking", y.copy(), label, _selection(rows, palette), x=x.copy(),
                          x_label="Reference rank", title=title, note=note, width=0.,
-                         reference=(k, f"K = {k:,}") if k else ())
+                         reference=(k, f"K = {k:,}") if k else (), elbow_rank=elbow_rank)
     fig = _figure(label)
     # Avoid a second array of scores on large plots unless capped infinities need separate labels.
     details = None
@@ -78,9 +78,16 @@ def _scores(rows, options, k, palette):
     if len(rows) <= 8:
         fig.update_xaxes(tickmode="array", tickvals=x)
     if k:
-        fig.add_vline(x=k, line_color="#42566E", line_dash="dash", line_width=1.5,
-                      layer="below", annotation_text=f"K = {k:,}",
+        applied = "K · Elbow" if k == elbow_rank else "K"
+        fig.add_vline(x=k, line_color="#0069AB", line_dash="dash", line_width=1.5,
+                      annotation_text=f"{applied} = {k:,}", annotation_font_color="#0069AB",
                       annotation_position="top left" if k > len(rows) / 2 else "top right")
+    if elbow_rank and elbow_rank != k:
+        # Stagger labels even when the two ranks are nearly identical.
+        fig.add_vline(x=elbow_rank, line_color="#CC304D", line_dash="dash", line_width=1.5,
+                      annotation_text=f"Elbow = {elbow_rank:,}", annotation_font_color="#B1223D",
+                      annotation_yshift=-22, annotation_position=(
+                          "top left" if elbow_rank > len(rows) / 2 else "top right"))
     _header(fig, title, note)
     return fig
 
@@ -123,12 +130,13 @@ def _multiple_groups(rows, palette, correction):
     return fig
 
 
-def ranking_plot(table: pd.DataFrame, options: FinderOptions, k: int, palette=None) -> go.Figure | DensePlot:
+def ranking_plot(table: pd.DataFrame, options: FinderOptions, k: int, palette=None,
+                 *, elbow_rank: int | None = None) -> go.Figure | DensePlot:
     """Use a score curve, a signed median comparison or the omnibus H statistics."""
     palette = palette or STATUS_COLORS
     ranked = table.loc[table.Rank.notna()]
     if options.method not in (KRUSKAL, MANN):
-        return _scores(ranked, options, k, palette)
+        return _scores(ranked, options, k, palette, elbow_rank)
     correction = _CORRECTIONS[options.correction]
     if len(options.groups) == 2:
         return _two_groups(ranked, options, palette, correction)

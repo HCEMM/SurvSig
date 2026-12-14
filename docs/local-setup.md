@@ -105,4 +105,8 @@ Choose your samples first. The sidebar counts every sample remaining after globa
 
 You can supply up to 3,000 distinct names across uploaded and typed input. If the mapped list exceeds the current limit, shorten it or adjust the sample filters. SurvSig keeps your input while you make changes. The same matrix limit applies to Finder transfers and restored sessions.
 
+Above 2,000 selected samples or 1,000 selected genes, the analysis tab shows a warning that calculations and plots may take longer. The warning leaves the selection unchanged.
+
+In Gene Set Finder, the suggested elbow comes from the full ranking. If it exceeds the active cohort's gene limit, automatic selection reduces K to keep tied scores together. If even the highest scoring group exceeds the limit, choose K manually or narrow the cohort. Check the applied K and the final number of genes sent to the analysis.
+
 To set a different sample limit, use `SURVSIG_MAX_SAMPLES` or the local launcher's `--max-samples` option. The command-line option takes precedence. A value of `0` removes only the sample limit.

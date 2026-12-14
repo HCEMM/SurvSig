@@ -46,6 +46,8 @@ class DensePlot:
     violin: bool = True
     height: int = 420
     font: int = 13
+    elbow_rank: int | None = None
+    elbow_points: tuple = ()
 
     @property
     def automatic_size(self):
@@ -151,16 +153,25 @@ def _scatter(ax, plot):
     for i, threshold in enumerate(plot.thresholds):
         color = "green" if len(plot.thresholds) == 2 and not i else "red"
         ax.axhline(threshold, lw=1.5, ls="--", color=color if plot.kind == "jitter" else "#42566E", zorder=5)
+    if plot.elbow_points:
+        ranks, scores = zip(*plot.elbow_points, strict=True)
+        ax.scatter(ranks, scores, s=max(9., plot.size + 4)**2, facecolors="none",
+                   edgecolors=_INK, linewidths=1.6, zorder=6)
     if plot.limits:
         ax.set_xlim(*plot.limits[0])
         ax.set_ylim(*plot.limits[1])
     if plot.reference:
         position, text = plot.reference
         if plot.kind == "ranking":
-            ax.axvline(position, lw=1.3, ls="--", color="#42566E")
-            anchor = "right" if position > len(plot.y)/2 else "left"
-            ax.text(position, .98, f" {text} ", transform=ax.get_xaxis_transform(),
-                    ha=anchor, va="top", fontsize=10, zorder=5)
+            label = f"K · Elbow = {position:,}" if position == plot.elbow_rank else text
+            lines = [(position, label, "#0069AB")]
+            if plot.elbow_rank is not None and plot.elbow_rank != position:
+                lines.append((plot.elbow_rank, f"Elbow = {plot.elbow_rank:,}", "#CC304D"))
+            for i, (rank, label, color) in enumerate(lines):
+                ax.axvline(rank, lw=1.3, ls="--", color=color, zorder=4)
+                ax.text(rank, .98 - .1*i, f" {label} ", transform=ax.get_xaxis_transform(),
+                        ha="right" if rank > len(plot.y)/2 else "left", va="top", fontsize=10, color=color,
+                        bbox=dict(facecolor="white", alpha=.85, edgecolor="none", pad=1), zorder=5)
         else:
             ax.axhline(position, lw=1.3, ls="--", color="#42566E")
             ax.text(.99, position, text, transform=ax.get_yaxis_transform(), ha="right",

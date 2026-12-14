@@ -121,6 +121,11 @@ def _current_hidden(run, active, key, legacy_root):
     return bool(run.revision and cohort_revision(legacy_root, run.basis) == run.revision)
 
 
+def _fill_suggestion(prefix, count):
+    """Update the draft only. Applying it remains an explicit action."""
+    st.session_state[prefix + "count"] = count
+
+
 def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
     reference, prefix, restricted, legacy = _source_controls(active, legacy_root, max_genes)
     if reference is None:
@@ -168,9 +173,8 @@ def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
                 st.warning("Only the gene list and settings fit in the session cache. Download the full report now.")
             else:
                 st.warning("The selection exceeds the session cache limit. Download it before changing views.")
-        return run, source
-    if (run is None or key != run.target_key or run.source_key != source_key or run.labels != labels
-            or run.candidate_key != candidate_key or scope_options(options) != scope_options(run.options)):
+    elif (run is None or key != run.target_key or run.source_key != source_key or run.labels != labels
+          or run.candidate_key != candidate_key or scope_options(options) != scope_options(run.options)):
         st.info("Apply Finder settings to rank genes and send the new list to Genes Handling and Clustering.")
         return None, None
     if run.options != options:
@@ -178,6 +182,12 @@ def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
         st.info("Unapplied changes · The results, downloads and other tabs still use the last applied settings.")
         with st.expander("Applied settings"):
             st.dataframe(run.settings, hide_index=True, width="stretch")
+    elif not options.elbow:
+        suggested = run.result.details.get("Elbow K within limit")
+        if suggested and suggested != run.result.details["Applied K"]:
+            buttons.button("Use suggested K", key="gf_suggest", on_click=_fill_suggestion, args=(prefix, suggested),
+                           help=f"Set Top genes (K) to {suggested:,} within the active limit. "
+                                "Select Apply Finder settings to update the results.")
     return run, source
 
 
@@ -216,7 +226,9 @@ def _models(run, source, cache, exports, visible):
             cache.discard(_MODEL)
             try:
                 with st.spinner("Evaluating the reference holdout…"):
-                    metrics, matrix = evaluate_model(source, opts, cache, run.source_key, model)
+                    # The automatic recommendation may have been capped by a different active cohort.
+                    fit_options = replace(opts, elbow=False, count=run.result.details["Applied K"]) if opts.elbow else opts
+                    metrics, matrix = evaluate_model(source, fit_options, cache, run.source_key, model)
             except (ArithmeticError, ValueError) as error:
                 panel.warning(str(error))
                 return

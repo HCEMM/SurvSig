@@ -18,7 +18,7 @@ from .ssgsea_compare_plots import export_figure
 from .ssgsea_plots import _marker_settings, group_color_settings, group_palette, panels
 
 
-def selection_steps(options: FinderOptions, result: FinderResult) -> dict[str, int]:
+def selection_steps(options: FinderOptions, result: FinderResult) -> dict[str, int | None]:
     """Display the actual order of reference filtering and active intersection."""
     table, details = result.table, result.details
     ranked = table.Rank.count()
@@ -38,6 +38,8 @@ def selection_steps(options: FinderOptions, result: FinderResult) -> dict[str, i
         if not options.clinical:
             steps["Eligible genes"] = details.get("Eligible genes", ranked)
         steps["Ranked"] = ranked
+        if "Suggested K" in details:
+            steps["Suggested K"] = details["Suggested K"]
     steps["Top K"] = table.get("Top K", table["Reference selected"]).sum()
     if options.percentile is not None and options.variance_source == "Reference cohort":
         steps["Passed variance"] = details["Passed variance"]
@@ -56,6 +58,19 @@ def _summary(options, result, steps):
     method = f"{options.classifier} · {options.f_ranking}" if options.classifier else options.method
     st.caption(f"{method} · {mode} · {scope} samples used for ranking: {len(result.samples):,}. "
                "Sent genes follow the active cohort order.")
+    if "Suggested K" in steps:
+        suggested = steps["Suggested K"]
+        allowed = result.details["Elbow K within limit"]
+        if suggested is None:
+            st.caption("No clear elbow detected. The ranking uses your manual K.")
+        elif allowed != suggested:
+            limit = result.details["Transfer limit"]
+            st.info(f"The elbow is at rank {suggested:,}. The active cohort allows up to {limit:,} genes. "
+                    f"Automatic selection can keep {allowed:,} without splitting tied scores. "
+                    f"Applied K · {steps['Top K']:,}.")
+        else:
+            st.caption(f"{result.details['Gene number selection']} · Elbow at rank {suggested:,} · "
+                       f"Applied K {steps['Top K']:,} before filtering and transfer.")
     for warning in result.warnings:
         st.warning(warning)
     if options.percentile is not None and steps["Passed variance"]:
@@ -201,7 +216,8 @@ def render_results(source: CohortData, options: FinderOptions, result: FinderRes
         left, right = panels(minimum=360)
         with left, _analysis_errors("Finder ranking plot"):
             if ordered.Rank.notna().any():
-                _plot("ranking", partial(ranking_plot, ordered, options, steps["Top K"]),
+                _plot("ranking", partial(ranking_plot, ordered, options, steps["Top K"],
+                                         elbow_rank=steps.get("Suggested K")),
                       STATUS_COLORS, "Selection")
                 if options.method == KRUSKAL and len(options.groups) > 2:
                     st.caption("The overall H test does not identify which pairs of groups differ.")

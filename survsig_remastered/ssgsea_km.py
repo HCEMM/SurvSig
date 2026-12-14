@@ -32,7 +32,7 @@ def _km_analysis(
     if len(rows) != len(_rows):
         raise ValueError("The survival groups contain incomplete endpoint data.")
     # Colors are assigned after the numerical cache lookup.
-    palette = dict.fromkeys(("Low", "Intermediate", "High"), "black")
+    palette = dict.fromkeys(("Low", "Intermediate", "Rest", "High"), "black")
     if not rows.Cluster.isin(palette).all() or rows.Cluster.nunique() < 2:
         raise ValueError("Choose at least two valid survival groups.")
     plot = prepare_cluster_survival_plot(rows, palette, endpoint=endpoint)

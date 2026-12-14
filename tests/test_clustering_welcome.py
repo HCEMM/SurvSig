@@ -140,6 +140,20 @@ def test_topic_request_is_one_shot_and_does_not_change_analysis(tmp_path, monkey
     assert b64decode(photo["url"].split(",")[1]) == (help_view.GUIDE / "images/sources.jpg").read_bytes()
 
 
+def test_searchable_help_covers_elbow_controls_in_each_analysis():
+    from survsig_remastered import elbow, finder_core
+
+    chapters = help_view.topics()
+    for topic in ("finder", "ssgsea", "single"):
+        entries = [section for section in chapters[topic]["sections"]
+                   if "elbow" in section["keywords"].lower()]
+        steps = " ".join(step for section in entries for step in section["steps"])
+        controls = ((finder_core.ELBOW, "Use suggested K", "Apply Finder settings") if topic == "finder"
+                    else (elbow.ELBOW, elbow.LOWER, elbow.UPPER, elbow.BOTH, "Apply grouping"))
+        for control in controls:
+            assert f"**{control}**" in steps, (topic, control)
+
+
 def test_every_guide_has_an_illustration_within_the_captured_screen():
     frames = json.loads((help_view.GUIDE / "frames.json").read_text())
     sections = [section for topic in help_view.topics().values() for section in topic["sections"]]

@@ -32,6 +32,8 @@ python -B scripts/benchmark_large_data.py
 
 Add `--all-samples` to test all 10,205 samples with 734 genes split across five groups. The script expects the same cohort version and selected sample count. It measures the current build only. Hardware, cache state and concurrent sessions affect timings.
 
-## Comparing automatic cutoffs
+## Comparing log-rank scans and Elbow cutoffs
 
-With more than 1,000 observations available for cutoff selection, the default percentile step increases from 1 to 5. For a 10th–90th percentile search this changes the number of candidate cutoffs from 81 to 17. It can change both the selected cutoff and the adjusted p-value. Use the same input, endpoint, range and **Step** for comparisons, then choose **Apply grouping**. Record those settings separately from the minimal session file.
+For **Automatic (Log-rank)**, the default percentile step increases from 1 to 5 when more than 1,000 observations are available for cutoff selection. For a 10th–90th percentile search this changes the number of candidate cutoffs from 81 to 17. It can change both the selected cutoff and the adjusted p-value. Use the same input, endpoint, range and **Step** for comparisons, then choose **Apply grouping**.
+
+**Elbow (Distribution)** looks for stable changes in slope in ordered NES or expression values. Each group needs at least five samples and at least 10% of the profile. SurvSig reuses the calculated bends when you switch modes or apply a preview with unchanged input values. This method has no percentile step or scan-adjusted p-value. Record the chosen mode and applied cutoffs separately from the minimal session file.

@@ -32,6 +32,7 @@ from .finder_core import (
     FinderOptions,
     FinderResult,
     fingerprint,
+    score_selection,
 )
 from .large_data import MAX_GENES
 
@@ -419,6 +420,9 @@ def _raw_result(expression, metadata, opts, cache, source_key):
         ("Partially measured genes in ranking samples", "", n.between(1, len(chosen) - 1).sum()),
     ])
     details["Genes considered"] = len(genes)
+    if not rank_test:
+        # K and the classifier can change independently of this cached training ranking.
+        table = _ordered_f(table, genes, opts.legacy)
     return FinderResult(
         table, genes, chosen.index, pd.DataFrame(counts, columns=["Stage", "Group", "Count"]),
         details, tuple(notices), held_out=held,
@@ -455,14 +459,25 @@ def _rank_tests(table, opts, cache, key, details, *, max_genes=MAX_GENES):
     return ordered, ordered[passing.loc[ordered]][:k]
 
 
-def _rank_f(table, genes, opts, details, *, max_genes=MAX_GENES):
+def _ordered_f(table, genes, legacy):
     # SelectKBest uses a stable ascending sort and takes the last K indices.
     scores = table.loc[genes, "Score"]
-    scores = scores.fillna(-np.inf) if opts.legacy else scores.dropna()
+    scores = scores.fillna(-np.inf) if legacy else scores.dropna()
     ordered = scores.sort_values(kind="stable").index[::-1]
+    table["Rank"] = pd.Series(np.arange(1, len(ordered) + 1), index=ordered, dtype="Int64")
+    return table.sort_values("Rank", kind="stable")
+
+
+def _rank_f(table, genes, opts, details, *, max_genes=MAX_GENES):
+    if "Rank" not in table:  # standalone compatibility API
+        table = _ordered_f(table, genes, opts.legacy)
+    descending = table.Score.iloc[:table.Rank.count()]
+    ordered = descending.index
     n = len(ordered)
     default = 1000 if n >= 2500 else max(5, n // 2)
-    k = min(max_genes, n, opts.count if opts.count is not None else default)
+    details.update(score_selection(descending.to_numpy(dtype=float), opts, max_genes,
+                                   opts.count if opts.count is not None else default))
+    k = details["Applied K"]
     details["K"] = k
     selected = genes[genes.isin(ordered[:k])]
     table.loc[selected, "Reason"] = ""
@@ -479,6 +494,8 @@ def _inputs(source, opts, source_key):
         raise ValueError("Choose a clinical method and two to eight distinct groups.")
     if opts.method == MANN and len(opts.groups) != 2:
         raise ValueError("Mann–Whitney U requires exactly two groups.")
+    if opts.elbow and not opts.f_ranking:
+        raise ValueError("Elbow selection requires a score ranking.")
     if opts.count is not None and not 1 <= opts.count <= MAX_GENES:
         raise ValueError(f"Choose between 1 and {MAX_GENES} genes.")
     if opts.top is not None and opts.method in (MANN, KRUSKAL) and not 1 <= opts.top <= 10000:
@@ -495,7 +512,7 @@ def _ranking_key(base, options):
     # K and the fitted classifier do not participate in feature scoring.
     rank_test = options.method in (KRUSKAL, MANN)
     return fingerprint(
-        base, "raw-with-split", options.f_ranking or options.method, options.legacy, options.top if rank_test else None,
+        base, "raw-with-rank-v3", options.f_ranking or options.method, options.legacy, options.top if rank_test else None,
         options.seed if not rank_test or (options.balance and options.balance_components) else None,
         (options.balance_top, options.balance_components, options.representative, options.distance,
          options.keep_genes) if options.balance else None,
@@ -514,6 +531,8 @@ def clinical_result(
     table, details = raw.table, raw.details
     if options.method in (KRUSKAL, MANN):
         ordered, selected = _rank_tests(table, options, cache, key, details, max_genes=max_genes)
+        table["Rank"] = pd.Series(np.arange(1, len(ordered) + 1), index=ordered, dtype="Int64")
+        table = table.sort_values("Rank", kind="stable")
         hits = details["Significant in direction"]
         if hits > max_genes and len(selected) == max_genes:
             notice = (f"{hits:,} genes met the criteria. The active cohort allows the top {max_genes:,} "
@@ -522,10 +541,9 @@ def clinical_result(
     else:
         ordered, selected = _rank_f(table, raw.genes, options, details, max_genes=max_genes)
     details["Eligible genes"] = len(ordered)
-    table["Rank"] = pd.Series(np.arange(1, len(ordered) + 1), index=ordered, dtype="Int64")
     table["Selected"] = table.index.isin(selected)
     table.loc[~table.Selected & table.Reason.eq(""), "Reason"] = "Outside top K"
-    table = table.sort_values("Rank", kind="stable").rename_axis("Gene").reset_index()
+    table = table.rename_axis("Gene").reset_index()
     return replace(raw, table=table, genes=selected)
 
 
@@ -599,6 +617,8 @@ def evaluate_model(
     if model not in options.available_models:
         raise ValueError("The model must match the ANOVA F selection method.")
     labels, base = _inputs(source, options, source_key)
+    if options.elbow and selected is None:
+        selected = clinical_result(source, options, cache, source_key)
     count = len(selected.genes) if selected is not None else options.count
     key = fingerprint(_ranking_key(base, options), "model", model, count) if base else None
 

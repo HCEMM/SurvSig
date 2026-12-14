@@ -28,6 +28,7 @@ CLASSIFIERS = {
 }
 CLINICAL = (KRUSKAL, ANN, "Nearest Centroid", "Naive Bayes", MANN, CONTINUOUS, BINNED)
 APPLIED_REPORT = "finder-report"
+ELBOW = "Automatic (Elbow)"
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class FinderOptions:
     representative: str = "Centroid"
     distance: str = "Euclidean"
     keep_genes: int | None = None
+    elbow: bool = False
 
     @property
     def clinical(self):
@@ -70,6 +72,30 @@ class FinderOptions:
         if self.method in CLASSIFIERS:
             return CLASSIFIERS[self.method][1]
         return self.method if self.method in (CONTINUOUS, BINNED) else None
+
+
+def score_selection(scores: np.ndarray, options: FinderOptions, max_genes: int, manual_k: int) -> dict:
+    """Suggest K on the entire descending ranking, then apply the active matrix budget."""
+    from .elbow import finder_k
+
+    suggested = finder_k(scores)
+    allowed = suggested
+    if suggested is not None and suggested > max_genes:
+        # If the budget falls inside a tie, keep only the complete higher score blocks.
+        allowed = int(np.count_nonzero(scores[:max_genes] > scores[max_genes]))
+    if options.elbow:
+        if suggested is None:
+            raise ValueError("No clear elbow detected. Choose Manual and set Top genes (K).")
+        if not allowed:
+            raise ValueError(f"The elbow is at rank {suggested:,}. The limit of {max_genes:,} genes would "
+                             "split the top tied scores. Choose Manual or narrow the active cohort.")
+        k = allowed
+    else:
+        k = min(manual_k, max_genes, len(scores))
+    return {
+        "Gene number selection": ELBOW if options.elbow else "Manual",
+        "Suggested K": suggested, "Transfer limit": max_genes, "Elbow K within limit": allowed, "Applied K": k,
+    }
 
 
 @dataclass(frozen=True)

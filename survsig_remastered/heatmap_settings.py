@@ -62,7 +62,7 @@ _EXPRESSION_COLORS = (
     ("Minimum", "bot_color_hm", "#31336D"),
 )
 _EXPRESSION_PRESET = "heatmap_expression_palette"
-_ORIGINAL_SURVSIG_PALETTE = "Original SurvSig (blue-white-red)"
+_ORIGINAL_SURVSIG_PALETTE = "blue-white-red"
 _ASPECT_RATIOS = {"Default": None, "1:1": 1., "4:3": 4/3, "3:2": 1.5, "16:9": 16/9, "2:1": 2., "3:4": .75}
 _TEXT_ANGLES = (0, 45, 90, -45, -90)
 _SURVIVAL_STATE = "_clustering_survival_render"
@@ -135,6 +135,9 @@ def _reset_expression_heatmap(samples, genes, annotations):
 def _show_expression_palette(panel) -> None:
     state = st.session_state
     palettes = _expression_palettes()
+    if state.get(_EXPRESSION_PRESET) == "Original SurvSig (blue-white-red)":
+        state[_EXPRESSION_PRESET] = _ORIGINAL_SURVSIG_PALETTE
+        _fill_expression_color_pickers()
     if _EXPRESSION_PRESET not in state:
         colors = tuple(state.get(key, default).upper() for _, key, default in _EXPRESSION_COLORS)
         state[_EXPRESSION_PRESET] = next(

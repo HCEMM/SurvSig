@@ -71,20 +71,20 @@ def _grouping(data, gene, source, endpoint, applied):
     st.subheader("Survival groups", anchor=False)
     values = data.expression.loc[gene]
     choice, controls = st.columns([1, 2])
-    method, options = separation_controls(
+    method, options, ready = separation_controls(
         choice, controls, scope=source, values=lambda: values[np.isfinite(values)], unit="Expression",
     )
     actions = st.container(horizontal=True, vertical_alignment="center")
-    if actions.button("Apply grouping", type="primary", key="gene_surv_apply"):
+    if actions.button("Apply grouping", type="primary", key="gene_surv_apply", disabled=not ready):
         if applied is None or (applied.method, applied.options) != (method, options):
             clear_gene_survival()
             # Intermediate changes only the analysis mask, never the cutoff population.
-            if (method == "Two percentiles" and applied is not None and applied.method == method
-                    and applied.options["limits"] == options["limits"]):
+            thresholds = {k: v for k, v in options.items() if k != "exclude"}
+            if (applied is not None and applied.method == method
+                    and thresholds == {k: v for k, v in applied.options.items() if k != "exclude"}):
                 result = applied.result
             else:
                 try:
-                    thresholds = {k: v for k, v in options.items() if k != "exclude"}
                     result = group_expression(values, data.survival, method, endpoint=data.endpoint, **thresholds)
                 except ValueError as error:
                     st.warning(str(error))
@@ -92,7 +92,8 @@ def _grouping(data, gene, source, endpoint, applied):
             applied = _Applied(source, endpoint, method, options, result, monotonic())
             st.session_state[_GROUPS] = applied
     elif applied is not None and (applied.method, applied.options) != (method, options):
-        st.info("Apply grouping to update the results and downloads. The last applied groups are shown below.")
+        st.info("Apply grouping to update the results and downloads. The last applied groups are shown below."
+                if ready else "Results and downloads still use the last applied groups.")
     return applied, actions
 
 
@@ -153,7 +154,7 @@ def _results(data, gene, applied, actions):
         tables["gene_threshold_scan.csv"] = CsvResult(result.scan, index=False)
     colors = group_summary(gene, applied.method, result, exclude, endpoint=data.endpoint, actions=actions)
     profile = membership.loc[membership.Grouped]
-    show_profiles(profile, result.thresholds, colors, exclude, scope="gene")
+    show_profiles(profile, result.thresholds, colors, exclude, scope="gene", elbow=bool(result.elbow_mode))
     groups = set(result.rows.Cluster)
     _sample_info(membership, data.endpoint, plot=len(groups) >= 2)
     if len(groups) < 2:

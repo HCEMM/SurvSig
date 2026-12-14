@@ -10,12 +10,18 @@ from lifelines.statistics import logrank_test
 from statsmodels.stats.multitest import multipletests
 
 from .analysis_data_cache import cache_analysis_data
+from .elbow import BOTH, ELBOW, LOWER, UPPER, distribution_cutoffs
 from .large_data import FINE_CUTOFF_LIMIT
 from .numerical_cache import _content_key
 
 # The two legacy scans used different Cox estimators. Include these settings in
 # the shared scan key as well as explicitly passing them to the fitter.
 _SCAN_MODELS = {"NES": (0.0001, None), "Expression": (0.0, {"step_size": 0.1})}
+ELBOW_LABELS = {
+    BOTH: ("Low", "Intermediate", "High"),
+    LOWER: ("Low", "Rest"),
+    UPPER: ("Rest", "High"),
+}
 
 
 def default_scan_step(population: int) -> int:
@@ -30,6 +36,7 @@ class GroupResult:
     thresholds: tuple[float, ...]
     scan: pd.DataFrame | None = None
     fallback: str | None = None
+    elbow_mode: str | None = None
 
     def exclude_intermediate(self):
         """Mask analysis rows without changing the profile or its cutoffs."""
@@ -55,6 +62,12 @@ def matched_scores(scores: pd.Series, survival: pd.DataFrame) -> pd.DataFrame:
     """Only ssGSEA removes missing endpoints before computing thresholds."""
     profile = _aligned(scores, survival, "NES")
     return profile.loc[valid_endpoint(profile)].astype({"Status": int})
+
+
+def elbow_partition(values: pd.Series, mode: str) -> tuple[tuple[float, ...], np.ndarray]:
+    """Use the first value in each right-hand interval, including ties, in preview and analysis."""
+    thresholds = distribution_cutoffs(values, mode)
+    return thresholds, np.searchsorted(thresholds, values.to_numpy(dtype=float), side="right")
 
 
 def _partition_statistics(profile: pd.DataFrame, low: np.ndarray) -> tuple[float, float]:
@@ -164,6 +177,7 @@ def _group_profile(
     profile: pd.DataFrame, name, endpoint, method: str, *, percentile: int = 50,
     limits: tuple[int, int] = (33, 66), cutoff: float | None = None,
     interval: tuple[int, int] = (10, 90), step: int = 1, exclude: bool = False,
+    elbow_mode: str = BOTH,
 ) -> GroupResult:
     """Apply the legacy boundary conventions before masking Intermediate samples."""
     unit = profile.columns[0]
@@ -179,6 +193,9 @@ def _group_profile(
             threshold, fallback = _fallback(values, values[eligible], reason)
         else:
             threshold = scan.loc[scan.P_Value.idxmin(), "Threshold_Value"]
+    elif method == ELBOW:
+        thresholds, codes = elbow_partition(values, elbow_mode)
+        profile["Cluster"] = np.asarray(ELBOW_LABELS[elbow_mode])[codes]
     elif method == "Median":
         threshold = values.median()
     elif method == "Single percentile":
@@ -198,7 +215,7 @@ def _group_profile(
     else:
         raise ValueError(f"Unknown separation method {method!r}.")
 
-    if method != "Two percentiles":
+    if method not in ("Two percentiles", ELBOW):
         thresholds = (float(threshold),)
         low = values.le(threshold) if method == "Median" or fallback else values.lt(threshold)
         profile["Cluster"] = np.where(low, "Low", "High")
@@ -206,5 +223,5 @@ def _group_profile(
         raise ValueError("A survival group is empty. Choose different thresholds.")
 
     rows = profile.loc[eligible, ["Time", "Status", "Cluster"]].astype({"Status": int})
-    result = GroupResult(profile, rows, thresholds, scan, fallback)
-    return result.exclude_intermediate() if method == "Two percentiles" and exclude else result
+    result = GroupResult(profile, rows, thresholds, scan, fallback, elbow_mode if method == ELBOW else None)
+    return result.exclude_intermediate() if len(thresholds) == 2 and exclude else result

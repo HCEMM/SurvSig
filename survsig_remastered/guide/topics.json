@@ -33,12 +33,13 @@
           "For TCGA, **PanCancer** comes first and starts with no tumor types selected. Choose one or more under **Loaded tumor types** or click **Select all tumor types**. For a single type, you can also choose it directly under **Cancer type**.",
           "Open **Subtype selection**. For each field, any selected value matches. Empty fields leave the samples unchanged.",
           "Under **Combine fields**, select **OR** to match any populated field or **AND** to match all of them. Check the sample count below the filters.",
+          "With more than 2,000 filtered samples or 1,000 selected genes, a banner at the top of the analysis tab warns that calculations and plots may take longer. Analysis continues automatically.",
           "In Alcala, **LC Exclusion** removes LC1–3 samples. In Rousseaux, **NTL Exclusion** removes non-tumoral lung samples. Both groups lack survival data."
         ],
         "note": "The default sample limit is 10,205. The sidebar shows the gene limit for all filtered samples, including those without survival data. **Survival endpoint** changes survival eligibility after filtering. If you exceed a limit, adjust your selection. SurvSig never trims it automatically.",
         "image": "sources",
         "caption": "The sidebar combines filters across fields such as NAPY, NE and Sex.",
-        "keywords": "tumor types subtype selection filters NAPY logic TCGA PanCancer clinical survival time endpoint OS DFI missing samples matrix size gene limit"
+        "keywords": "tumor types subtype selection filters NAPY logic TCGA PanCancer clinical survival time endpoint OS DFI missing samples matrix size gene limit performance warning large slow"
       },
       {
         "title": "Save a session",
@@ -158,37 +159,39 @@
     "summary": "Rank genes in a reference cohort and transfer the eligible genes to your active analysis.",
     "sections": [
       {
-        "title": "Rank genes by expression",
+        "title": "Rank genes and choose Top K manually or with Elbow",
         "steps": [
-          "Choose **Finder** under **Gene source** to open **Gene Set Finder** automatically. Select **Expression**.",
-          "Check the active sample count and **Reference cohort**. If the cohorts differ, use **Reference filters** to narrow the reference samples.",
-          "Under **Candidate genes**, choose **All measured** or select **Custom list** to paste or upload up to 3,000 distinct names. The active cohort's filtered sample count sets the maximum **Top genes (K)** and the transfer limit.",
-          "For George-SCLC, choose **SVD**. Set **Components** to 1 and **Top genes (K)** to 2,000."
+          "Choose **Gene source → Finder** and open **Expression**. Check **Reference cohort**. If the cohorts differ, use **Reference filters** to narrow the reference samples.",
+          "Under **Candidate genes**, choose **All measured** or use **Custom list** to paste or upload up to 3,000 distinct names.",
+          "For the George-SCLC example, choose **SVD** with 1 component. Keep **Gene number selection** on **Manual** and set **Top genes (K)** to 2,000. Click **Apply Finder settings**.",
+          "On the rank plot, the blue line marks the applied K. A separate red line marks the suggested elbow if it differs. Click **Use suggested K** when available, review K and click **Apply Finder settings** again.",
+          "Select **Automatic (Elbow)** to choose K where the ranked scores flatten. If there is no clear bend, switch to **Manual** and enter K."
         ],
-        "note": "With **Preserve samples**, component methods use genes measured in every reference sample. If too few qualify, try **Standard Deviation** or **Median Absolute Deviation** to use available measurements per gene.",
+        "note": "The active cohort’s filtered sample count limits K. Automatic selection can reduce K to respect that limit and keep tied scores together. Compare **Suggested K** and **Applied K** in the Full export’s **finder_settings.csv**.",
         "image": "finder",
         "caption": "With 81 reference samples, 18,687 genes qualify for SVD in this example.",
-        "keywords": "SVD rank PCA ICA FA NMF MAD standard deviation reference Top K gene set finder candidate genes custom list missing expression disabled reference filters preserve samples"
+        "keywords": "SVD rank scatter PCA ICA FA NMF MAD standard deviation reference Top K gene set finder candidate genes custom list automatic elbow Kneedle suggested K gene limit finder_settings.csv"
       },
       {
         "title": "Why did 2,000 genes become 100?",
         "steps": [
           "For SVD, open **Advanced Finder settings**. Keep **Variance filter** on and set **Variance percentile** to 95. If cohorts differ, check **Variance source**.",
           "Click **Apply Finder settings** to send eligible genes to **Genes Handling** and **Clustering**. Only exact gene names shared with the active cohort can transfer.",
-          "Follow **Selection summary** from **Top K** to **Sent**. Open **Samples and exclusions** to check for missing genes or variance at or below the threshold."
+          "Follow **Selection summary** from **Top K** to **Sent**. Open **Samples and exclusions** to check for missing genes or variance at or below the threshold.",
+          "With **Preserve samples**, component methods use genes measured in every reference sample. If too few qualify, try **Standard Deviation** or **Median Absolute Deviation** to use available measurements per gene."
         ],
         "note": "If **Unapplied changes** appears, other tabs still use your last applied list. Apply the edits or select **Undo edits**.",
         "image": "finder-counts",
         "caption": "All 2,000 candidates matched the active cohort. Only 100 had variance strictly above the 95th percentile.",
-        "keywords": "variance threshold percentile top K Finder exclusions applied finder_settings.csv finder_samples.csv finder_exclusions.csv"
+        "keywords": "variance threshold percentile top K Finder exclusions applied finder_settings.csv finder_samples.csv finder_exclusions.csv missing expression disabled preserve samples"
       },
       {
         "title": "Choose a clinical comparison",
         "steps": [
           "Select **Clinical groups**. Choose a **Clinical detail** and two to eight groups with at least three samples each.",
-          "Under **Selection method**, choose **Artificial Neural Network (ANN)**, **Nearest Centroid** or **Naive Bayes**. Set **Top genes (K)** and click **Apply Finder settings** to fit the classifier.",
-          "For ranking alone, choose **ANOVA F · continuous** or **ANOVA F · binned**. To use **Evaluate model** later, select **Preserve samples** and turn off **Balance groups** before applying.",
-          "For an overall rank test, use **Kruskal–Wallis**. For two groups, you can also use **Mann–Whitney U**."
+          "Under **Selection method**, choose **Artificial Neural Network (ANN)**, **Nearest Centroid** or **Naive Bayes**. Enter **Top genes (K)** manually or select **Automatic (Elbow)** to choose K from the training F scores. Click **Apply Finder settings** to fit the classifier.",
+          "For ranking alone, choose **ANOVA F · continuous** or **ANOVA F · binned**. Both offer Elbow. To use **Evaluate model** later, select **Preserve samples** and turn off **Balance groups** before applying.",
+          "For an overall rank test, use **Kruskal–Wallis**. For two groups, you can also use **Mann–Whitney U**. These tests select genes by significance."
         ],
         "note": "ANOVA F ranks genes on the training samples before model fitting. ANN and Nearest Centroid use the same continuous scores. Categorical Naive Bayes uses ten equal-width bins per gene. Predictions leave the ranking unchanged.",
         "image": "clinical",
@@ -504,7 +507,7 @@
         "steps": [
           "Open **Survival**, choose a **Gene set** and check the sample count. Cutoffs use samples with a finite NES and a valid survival endpoint.",
           "For two groups, choose **Median**, **Single percentile** or a fixed **NES cutoff**. For three groups, choose **Two percentiles**.",
-          "For an exploratory cutoff search, choose **Automatic**. **Step** defaults to 1 percentile point through 1,000 eligible samples and 5 above that. Select 1 to repeat the original search. The grid can change the cutoff and BH-adjusted p-values.",
+          "For an exploratory cutoff search, choose **Automatic (Log-rank)**. **Step** defaults to 1 percentile point through 1,000 eligible samples and 5 above that. Select 1 to repeat the original search. The grid can change the cutoff and BH-adjusted p-values.",
           "Click **Apply grouping**. Compare the cutoff lines on the ordered and jittered plots, then check sample and event counts by group.",
           "In **Sample processing summary**, compare **Included** with **Cox included** after fitting. Download the sample table to check the exclusion reason for each sample.",
           "For **Multivariable Cox model**, choose up to five **Covariates**, including **ssGSEA group** if selected. Check **Reference levels** and click **Fit Cox model**."
@@ -515,9 +518,23 @@
         "keywords": "ssGSEA Survival NES cutoff threshold Intermediate KM Cox missing samples ssgsea_groups.csv ssgsea_cox.csv model settings multivariable censor jittered scatter heatmap"
       },
       {
+        "title": "Choose NES cutoffs with Elbow",
+        "steps": [
+          "In **Survival**, choose a gene set and select **Elbow (Distribution)** under **Separation method**. The ordered profile uses finite NES values from samples with a valid endpoint.",
+          "Choose **Elbow mode** before comparing survival. **Lower elbow** compares Low with Rest. **Upper elbow** compares Rest with High. **Both elbows** creates Low, Intermediate and High groups.",
+          "Preview the cutoffs and counts. Each group needs at least 5 samples and at least 10% of the profile. If a bend is unclear, the last applied results stay visible. Try the suggested single elbow or set a cutoff manually.",
+          "Click **Apply grouping**. Both plots show cutoff lines. Each outlined point on the ordered plot starts a new group. All samples tied at that cutoff join the new group.",
+          "Check the applied mode and cutoffs in **ssgsea_groups.csv** in the Full export. Elbow uses the shape of the curve, so it produces no log-rank cutoff scan or BH-adjusted scan p-values."
+        ],
+        "note": "SurvSig examines each half of the profile separately. To reduce the influence of outliers, the reference line starts 2% in from each end, rounded down to whole samples. All eligible samples still count. The method checks for a stable bend on the scaled curve before and after smoothing. The method adapts ideas from Satopää et al. (2011), Finding a “Kneedle” in a Haystack. A bend alone does not establish a distinct biological subgroup or a survival difference.",
+        "image": "elbow",
+        "caption": "The George-SCLC demo has 77 eligible NON-NE GENES scores. The two cutoffs put 8 samples in Low, 61 in Intermediate and 8 in High.",
+        "keywords": "Elbow Distribution Kneedle rank scatter NES ssGSEA Survival upper lower both Intermediate Rest threshold preview minimum group size ties no clear elbow automatic cutoff scan"
+      },
+      {
         "title": "Read the ordered and jittered score plots",
         "steps": [
-          "In **Survival**, select **NE GENES** and apply **Automatic** grouping.",
+          "In **Survival**, select **NE GENES** and apply **Automatic (Log-rank)** grouping.",
           "Follow the dashed line in **Ordered NES profile**. Dots above the line belong to the High group in this example.",
           "Compare the same cutoff in **Jittered NES scatter**. The horizontal spread helps you see where many samples have similar scores."
         ],
@@ -549,19 +566,32 @@
     "summary": "Explore one gene across a cohort without preparing a gene list or running clustering.",
     "sections": [
       {
-        "title": "Why do the sample counts differ?",
+        "title": "Check sample counts and survival cutoffs",
         "steps": [
-          "Choose TP53 under **Primary gene**. Use **From gene list** to pick a gene from an existing selection.",
-          "Check the finite measurement count above **Expression distribution and sample values**. Expand it to see individual values.",
-          "In **Survival**, choose a **Separation method** and click **Apply grouping**. Cutoffs use all finite measurements in the filtered cohort. Curves and tests also require valid time and event status.",
-          "With **Automatic**, **Step** defaults to 5 percentile points above 1,000 finite measurements and 1 otherwise. Select 1 to use the original grid. The cutoff and BH-adjusted p-values can change with the grid. Check the applied percentiles, step and test count in the export.",
-          "Check the information bar or **Survival Exclusion** in Standard’s **single_gene/gene_samples.csv** (**Exclusion** in Full’s **gene_groups.csv**). With **Two percentiles**, excluding Intermediate also removes those samples from the Cox model.",
+          "Choose TP53 under **Primary gene** or pick a gene with **From gene list**. Open **Expression distribution and sample values** to see individual measurements.",
+          "In **Survival**, choose a **Separation method**. All finite expression values in the filtered cohort define the profile. Curves and tests also require valid time and event status.",
+          "**Automatic (Log-rank)** scans log-rank p-values. **Step** defaults to 5 percentile points above 1,000 measurements and 1 otherwise. The grid can affect the cutoff and BH-adjusted p-values.",
+          "Click **Apply grouping**. Compare the number grouped with the number available for survival analysis.",
+          "Check **Survival Exclusion** in Standard’s **single_gene/gene_samples.csv** or **Exclusion** in Full’s **gene_groups.csv**. Both record the applied cutoffs.",
           "Choose up to five **Covariates**, counting **Expression group** if selected. Click **Fit Cox model**. Compare **Included** and **Cox included** under **Sample processing summary**."
         ],
         "note": "Both views need at least eight selected samples. Survival needs at least two valid endpoints and, for lung cohorts, eight clinical records. Check that at least two groups have usable endpoints after exclusions.",
         "image": "single",
         "caption": "TP53 has 81 measurements. Four samples lack a valid overall survival endpoint, leaving 77 for survival analysis.",
-        "keywords": "Gene Survival missing samples time status OS threshold cutoff TP53 gene_groups.csv gene_survival_summary.csv gene_cox.csv exclusion missing clinical records"
+        "keywords": "Single Gene Survival missing samples counts differ time status OS threshold cutoff TP53 gene_groups.csv gene_survival_summary.csv gene_cox.csv exclusion missing clinical records"
+      },
+      {
+        "title": "Locate expression cutoffs with Elbow",
+        "steps": [
+          "In George-SCLC, choose **ASCL1** under **Primary gene**. Open **Survival** and select **Elbow (Distribution)**.",
+          "Use **Lower elbow** for Low vs Rest or **Upper elbow** for Rest vs High. Choose **Both elbows** to identify both tails and an Intermediate group.",
+          "Check the preview and click **Apply grouping**. The rings mark the first sample in each new group. Both plots show the same cutoff values.",
+          "To compare the two tails, switch on **Exclude Intermediate from survival analyses** and apply again. Intermediate samples remain on the profiles and leave the survival curves, tables and Cox model."
+        ],
+        "note": "The calculation uses all finite measurements in the current selection. Each group needs at least 5 samples and at least 10% of the profile before endpoint filtering. If a bend is unclear, try an available single elbow or set a cutoff manually.",
+        "image": "single-elbow",
+        "caption": "The ASCL1 profile includes 81 measurements. The two rings show where the Intermediate and High groups begin.",
+        "keywords": "Single Gene Survival elbow Kneedle rank scatter upper lower Low Intermediate High Rest ASCL1 distribution expression profile threshold jitter Cox"
       },
       {
         "title": "Compare two genes",
@@ -820,11 +850,11 @@
       {
         "title": "Why can the p-values differ?",
         "steps": [
-          "After **Apply grouping**, check group sizes and event counts. **Automatic** chooses the first cutoff with the smallest raw log-rank p-value. BH correction covers all tested percentiles.",
+          "After **Apply grouping**, check group sizes and event counts. **Automatic (Log-rank)** chooses the first cutoff with the smallest raw log-rank p-value. BH correction covers all tested percentiles.",
           "Two-group Kaplan–Meier plots in **Clustering**, **ssGSEA** and **Single Gene** show **Cox Wald p** and the hazard ratio (HR). The label **HR (A vs B)** puts the higher estimated hazard first.",
           "With three or more groups the curve shows the overall log-rank p-value. Pairwise tables use log-rank tests and compare the first group with the second. Reversing the comparison gives the reciprocal HR."
         ],
-        "note": "Automatic cutoff selection is exploratory. The same cohort supplies the threshold and the group comparison.",
+        "note": "**Automatic (Log-rank)** uses the same cohort to select the cutoff and test survival. **Elbow (Distribution)** selects cutoffs from ordered NES or expression values without comparing survival outcomes. Treat both analyses as exploratory.",
         "image": "cutoff",
         "caption": "At the 85th percentile, the Low group has 44 events in 65 samples. The High group has 4 events in 12 samples.",
         "keywords": "cutoff scan percentile automatic raw log-rank p adjusted Benjamini Hochberg BH FDR Cox Wald hazard ratio HR KM Kaplan Meier gene_threshold_scan.csv ssgsea_threshold_scan.csv gene_pairwise.csv ssgsea_pairwise.csv logrank"
@@ -832,7 +862,7 @@
       {
         "title": "Read the automatic cutoff scan",
         "steps": [
-          "In ssGSEA Survival, apply **Automatic** grouping to **NE GENES**. Scroll to **Raw and BH-adjusted p-values by cutoff**.",
+          "In ssGSEA Survival, apply **Automatic (Log-rank)** grouping to **NE GENES**. Scroll to **Raw and BH-adjusted p-values by cutoff**.",
           "Locate the yellow point on the blue curve. It marks the first minimum raw log-rank p-value. Read the adjusted value at the same percentile.",
           "Open **Threshold scan table** for percentiles, cutoffs, p-values and hazard ratios. The **Single Gene** scan also lists group sizes. In ssGSEA, read the selected group sizes above the plots.",
           "Scan HR compares High with Low. The scan uses a penalized Cox fit for ssGSEA and an unpenalized fit for Single Gene.",
@@ -871,7 +901,7 @@
       {
         "title": "Why can the top gene be excluded?",
         "steps": [
-          "On the SVD plot, locate the dashed line at K and use the **Sent** and **Excluded** colors to check the final selection.",
+          "On the SVD plot, the blue dashed line marks the applied K. The red dashed line shows the elbow on the full ranking. The **Sent** and **Excluded** colors show the final selection.",
           "Choose TRIAP1 under **Reference gene** to inspect its expression distribution.",
           "Search for TRIAP1 under **Ranked genes** and check **Variance** and **Reason**. If the result is missing, choose **All** and clear the search."
         ],

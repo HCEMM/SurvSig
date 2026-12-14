@@ -118,14 +118,27 @@ def _measurement(profile):
     return "Expression" if "Expression" in profile else "NES"
 
 
-def profile_plot(profile, thresholds, colors, exclude) -> go.Figure | DensePlot:
+def profile_plot(profile, thresholds, colors, exclude, *, elbow=False) -> go.Figure | DensePlot:
     unit = _measurement(profile)
     ordered = profile.sort_values(unit, kind="stable")
     fig = _profile_points(ordered, np.arange(1, len(ordered) + 1), colors, exclude, jitter=False)
+    points = ()
+    if elbow:
+        # Ring the first sample in the higher interval while preserving the original hover and group.
+        ranks = ordered[unit].to_numpy().searchsorted(thresholds, side="left") + 1
+        points = tuple(zip(ranks.tolist(), thresholds, strict=True))
     if isinstance(fig, DensePlot):
-        return replace(fig, thresholds=tuple(thresholds), x_label=f"Samples ordered by {unit}")
+        return replace(fig, thresholds=tuple(thresholds), x_label=f"Samples ordered by {unit}", elbow_points=points)
     for threshold in thresholds:
-        fig.add_hline(y=threshold, line_color="#42566E", line_dash="dash", line_width=1.5)
+        fig.add_hline(y=threshold, line_color="#42566E", line_dash="dash", line_width=1.5,
+                      layer="below" if elbow else "above")
+    if points:
+        trace = go.Scattergl if use_webgl(len(ordered)) else go.Scatter
+        fig.add_trace(trace(
+            x=ranks, y=thresholds, name="Elbow", mode="markers", showlegend=False, hoverinfo="skip",
+            marker={"symbol": "circle-open", "color": "#163A5F", "size": fig.data[0].marker.size + 8,
+                    "line": {"width": 2.5}},
+        ))
     fig.update_xaxes(title=f"Samples ordered by {unit}")
     return fig
 
@@ -300,6 +313,10 @@ def _styled_points(figure, key, *, size=0., width=None, color=None):
     styled = go.Figure(figure)
     for trace in marker_traces(styled):
         marker = trace.marker
+        if key == "profile" and trace.name == "Elbow":
+            if size:
+                marker.size = size + 8
+            continue
         if size:
             # Keep the yellow minimum larger than the raw and adjusted p markers.
             extra = marker.size - figure.data[0].marker.size if key == "threshold_scan" else 0
@@ -352,7 +369,7 @@ def _marker_settings(figure, key, *, scope="ssgsea"):
         line = points[0].marker.line
         default_width = float(line.width or 0)
         default_color = "#000000" if line.color in (None, "black") else line.color
-        ordinary = points[:1] if key == "threshold_scan" else points
+        ordinary = points[:1] if key in ("profile", "threshold_scan") else points
         sizes = sorted({t.marker.size for t in ordinary})
     automatic = " or ".join(f"{size:g}" for size in sizes)
     size_key = f"{scope}_marker_size:{key}"

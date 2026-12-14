@@ -11,6 +11,26 @@ from survsig_remastered.ssgsea_groups import group_scores
 COLORS = {"Low": "#112233", "Intermediate": "#224433", "High": "#554433"}
 
 
+@pytest.mark.parametrize("webgl", [False, True])
+def test_elbow_ring_tracks_the_first_tied_rank_in_each_interval_and_respects_marker_size(monkeypatch, webgl):
+    profile = pd.DataFrame({"NES": [4., 1., 1., 2., 4., 0.],
+                            "Cluster": ["High", "Intermediate", "Intermediate", "Intermediate", "High", "Low"]})
+    args = profile, (1., 4.), COLORS, True
+    monkeypatch.setattr(plots, "use_webgl", lambda _: webgl)
+    ordered = plots.profile_plot(*args, elbow=True)
+    jitter = plots.jitter_plot(*args)
+    ring = ordered.data[-1]
+    assert ring.name == "Elbow" and ring.marker.symbol == "circle-open"
+    assert list(ring.x) == [2, 5] and list(ring.y) == [1., 4.]
+    assert [s.y0 for s in ordered.layout.shapes] == [s.y0 for s in jitter.layout.shapes] == [1., 4.]
+    styled = plots._styled_points(ordered, "profile", size=17., width=0.)
+    assert styled.data[-1].marker.size > styled.data[0].marker.size == 17.
+    assert styled.data[-1].marker.line.width > 0
+    monkeypatch.setattr(plots, "use_static", lambda _: True)
+    assert plots.profile_plot(*args, elbow=True).elbow_points == ((2, 1.), (5, 4.))
+    assert not plots.profile_plot(*args).elbow_points
+
+
 @pytest.mark.parametrize("method,exclude", [
     ("Median", False), ("Single percentile", False), ("NES cutoff", False),
     ("Automatic", False), ("Two percentiles", False), ("Two percentiles", True),

@@ -87,6 +87,51 @@ def test_empty_selection_scores_only_all_genes_automatically():
     assert list(_run(at)["ssgsea_scores.csv"]) == ["All Genes"]
 
 
+def test_ssgsea_elbows_only_use_endpoint_samples_and_mask_the_same_rows_for_all_fits(monkeypatch):
+    from unittest.mock import Mock
+
+    import numpy as np
+    import pandas as pd
+
+    from survsig_remastered import ssgsea_heatmap, ssgsea_scoring
+
+    def scored(expression, samples, members, *args):
+        values = np.r_[np.arange(-60, 0, 10), np.linspace(0, 1, 18), np.arange(11, 71, 10), 1000., 2000.]
+        return (pd.DataFrame({name: values for name in members}, index=samples),
+                {name: len(members[name]) for name in members})
+
+    monkeypatch.setattr(ssgsea_scoring, "_run", scored)
+    heatmap = Mock()
+    monkeypatch.setattr(ssgsea_heatmap, "render_survival_heatmap", heatmap)
+    app = AppTest.from_function(_app)
+    app.session_state.first = "A elbows"
+    _run(app)
+    method = app.selectbox(key="ssgsea_surv_method")
+    assert method.value == "Automatic" and method.options[:2] == ["Automatic (Log-rank)", "Elbow (Distribution)"]
+    app.selectbox(key="ssgsea_surv_method").select("Elbow (Distribution)")
+    _run(app)
+    assert any("Low 6" in x.value and "High 6" in x.value for x in app.caption)
+    app.toggle(key="ssgsea_surv_exclude").set_value(True)
+    app.button(key="ssgsea_surv_apply").click()
+    tables = _run(app)
+    assert "ssgsea_threshold_scan.csv" not in tables
+    membership = tables["ssgsea_groups.csv"]
+    assert len(membership) == 30
+    assert membership["Cutoff mode"].eq("Both elbows").all()
+    assert membership.Included.sum() == tables["ssgsea_survival_summary.csv"].Cluster_Size.sum() == 12
+    assert heatmap.call_args.args[3].equals(membership.loc[membership.Included, "Cluster"])
+    next(b for b in app.button if b.label == "Fit Cox model").click()
+    tables = _run(app)
+    assert tables["ssgsea_cox.csv"].Samples.iloc[0] == 12
+    app.selectbox(key="ssgsea_surv_elbow_mode").select("Lower elbow")
+    _run(app)
+    app.button(key="ssgsea_surv_apply").click()
+    tables = _run(app)
+    assert "ssgsea_cox.csv" not in tables
+    assert tables["ssgsea_pairwise.csv"].Comparison.tolist() == ["Low vs Rest"]
+    assert tables["ssgsea_groups.csv"].Included.sum() == 30
+
+
 def test_ssgsea_export_uses_tested_grid_even_with_unapplied_edits():
     at = AppTest.from_function(_app)
     _run(at)

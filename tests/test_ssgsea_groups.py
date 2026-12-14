@@ -7,6 +7,7 @@ from statsmodels.stats.multitest import multipletests
 from streamlit.testing.v1 import AppTest
 
 from survsig_remastered import ssgsea_groups as groups
+from survsig_remastered.elbow import BOTH, ELBOW, LOWER, UPPER
 
 
 def _data(values):
@@ -57,6 +58,35 @@ def test_intermediate_exclusion_is_a_post_mask_on_the_shared_survival_rows():
     pd.testing.assert_frame_equal(masked.rows, full.rows[full.rows.Cluster != "Intermediate"])
     assert masked.rows.Cluster.value_counts().to_dict() == {"Low": 33, "High": 34}
     assert masked.profile.Cluster.eq("Intermediate").sum() == 34
+
+
+@pytest.mark.parametrize(("mode", "thresholds", "labels"), [
+    (BOTH, (0., 11.), ("Low", "Intermediate", "High")),
+    (LOWER, (0.,), ("Low", "Rest", "Rest")),
+    (UPPER, (11.,), ("Rest", "Rest", "High")),
+])
+def test_elbows_use_view_specific_populations_and_ignore_event_values(mode, thresholds, labels):
+    values, survival = _data(np.r_[np.arange(-60, 0, 10), np.linspace(0, 1, 18),
+                                    np.arange(11, 91, 10), np.nan, np.inf])
+    survival = survival.iloc[:30]
+    nes = groups.group_scores(values, survival, ELBOW, elbow_mode=mode)
+    gene = groups.group_expression(values, survival, ELBOW, endpoint="OS", elbow_mode=mode)
+    assert nes.thresholds == gene.thresholds == thresholds
+    assert nes.scan is gene.scan is nes.fallback is gene.fallback is None
+    assert nes.profile.Cluster.tolist() == [labels[0]] * 6 + [labels[1]] * 18 + [labels[2]] * 6
+    assert gene.profile.Cluster.tolist() == nes.profile.Cluster.tolist() + [labels[2]] * 2
+    pd.testing.assert_frame_equal(gene.rows, nes.rows)
+    other = groups.group_scores(values, survival.assign(Time=1., Status=0), ELBOW,
+                                elbow_mode=mode, exclude=True)
+    assert other.thresholds == nes.thresholds
+    assert other.rows.Cluster.tolist() == nes.rows.Cluster[nes.rows.Cluster != "Intermediate"].tolist()
+
+
+def test_elbows_never_split_equal_measurements_at_either_cutoff(monkeypatch):
+    values, survival = _data(np.repeat([0., 1., 2.], 10))
+    monkeypatch.setattr(groups, "distribution_cutoffs", lambda *_: (1., 2.))
+    result = groups.group_scores(values, survival, ELBOW)
+    assert result.profile.Cluster.tolist() == ["Low"] * 10 + ["Intermediate"] * 10 + ["High"] * 10
 
 
 def _reference_scan(scores, survival, percentiles):

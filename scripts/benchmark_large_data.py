@@ -38,7 +38,7 @@ def make_upload(root, expression, count):
 
 
 def benchmark(all_samples):
-    from survsig_remastered.large_data import gene_limit
+    from survsig_remastered.large_data import gene_limit, workload_notice
     from survsig_remastered.selection import available_tcga_types, cached_cohort
 
     default = PROJECT / "assets" if (PROJECT / "assets").is_dir() else Path.home() / "SurvSig"
@@ -80,13 +80,13 @@ def benchmark(all_samples):
         for subtype in SUBTYPES:
             cancer.select(subtype)
     visit("selection")
-    assert not app.warning
     if all_samples:
         matrix = cached_cohort(root, "TCGA", "OS", False, available_tcga_types(root)).expression
     else:
         matrix = state["_filtered_active"][2]
     n = matrix.shape[1]
     assert n == (10205 if all_samples else 5000)
+    assert [w.value for w in app.warning] == [workload_notice(n)]
     count = min(1200, gene_limit(n))
     content = make_upload(root, matrix, count)
     del matrix
@@ -95,9 +95,11 @@ def benchmark(all_samples):
     visit("upload")
     app.toggle(key="remastered_uploaded_clusters").set_value(True)
     assert any(f"{count:,} genes" in text and "5 gene groups" in text for text in visit("groups"))
+    assert [w.value for w in app.warning] == [workload_notice(n, count)]
     for tab in ("ssGSEA", "Single Gene"):
         state["main_analysis_tabs"] = tab
         visit(tab)
+        assert sum(w.value == workload_notice(n, count) for w in app.warning) == 1
         assert next(field for field in app.selectbox if field.label == "Step").value == 5
         if tab == "ssGSEA":
             assert sum(len(layer["text"]) for layer in interactive_layers()) == 6 * n

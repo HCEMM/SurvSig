@@ -45,6 +45,24 @@ def result(data, opts):
     return stats.clinical_result(data, opts, FinderCache(), None)
 
 
+def test_elbow_reuses_training_f_order_and_fits_only_selected_genes(monkeypatch):
+    data = cohort(n=22)
+    scores = np.r_[np.nan, np.inf, 120, 96, 72, 48, np.arange(16, 0, -1)]
+    monkeypatch.setattr(stats, "_f_scores", lambda *args: scores)
+    cache = FinderCache()
+    manual = stats.clinical_result(data, options(CONTINUOUS, count=10), cache, b"ref")
+    assert manual.details["Suggested K"] == 6 and len(manual.genes) == 10
+    monkeypatch.setattr(stats, "_ordered_f", lambda *args: pytest.fail("rebuilt training ranking"))
+    auto = apply_finder(data, data, options("Nearest Centroid", elbow=True), cache, b"ref", b"ref")
+    assert auto.result.genes.tolist() == list(data.expression.index[1:7])
+    assert auto.result.details["Applied K"] == 6
+    assert auto.result.samples.equals(manual.samples)
+    assert auto.result.samples.intersection(auto.result.held_out).empty
+    assert auto.model_result[0].Genes.iloc[0].split(",") == auto.result.genes.tolist()
+    with pytest.raises(ValueError, match="score ranking"):
+        result(data, options(MANN, elbow=True))
+
+
 def test_cross_cohort_budget_caps_transfer_only_and_reuses_all_tests(monkeypatch):
     reference = cohort(n=1602)
     reference.expression.iloc[:, :12] = 0

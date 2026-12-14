@@ -8,7 +8,7 @@ import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
 
 from .cohort import CohortData
-from .finder_core import MAD, SD, FinderCache, FinderOptions, FinderResult, fingerprint
+from .finder_core import MAD, SD, FinderCache, FinderOptions, FinderResult, fingerprint, score_selection
 from .finder_dataset import (
     _MODELS,
     _RANKING_METHODS,
@@ -100,6 +100,7 @@ def _count_frame(counts):
 
 def expression_result(
     source: CohortData, options: FinderOptions, cache: FinderCache, source_key: bytes | None,
+    *, max_genes: int = MAX_GENES,
 ) -> FinderResult:
     """Rank reference candidates without changing the source or using active values."""
     frame = source.expression
@@ -120,12 +121,13 @@ def expression_result(
                 raise ValueError("Choose a variance source.")
     if len(samples) < 2 or not len(genes):
         raise ValueError("Ranking needs at least one gene with two measured samples.")
-    if options.count is None or not 1 <= options.count <= min(MAX_GENES, len(genes)):
+    if not options.elbow and (options.count is None or not 1 <= options.count <= min(max_genes, len(genes))):
         raise ValueError("Choose a Top K within the eligible gene count and the output limit.")
 
     scores, notes = _ranked_scores(frame, (genes, samples), options, cache, source_key)
     ranked = scores[np.isfinite(scores)]
-    chosen = ranked.index[:options.count]
+    selection = score_selection(ranked.to_numpy(dtype=float), options, max_genes, options.count or 0)
+    chosen = ranked.index[:selection["Applied K"]]
     ordered = ranked.index.append(frame.index[~frame.index.isin(ranked.index)])
     raw = pd.Series(gene_n, index=frame.index).reindex(ordered).to_numpy()
     n = np.where(raw > 0, len(samples), 0) if options.legacy else raw
@@ -156,6 +158,7 @@ def expression_result(
         "Eligible genes": len(genes), "Ranked genes": len(ranked), "Top K": len(chosen),
     }
     details = {key: counts[key] for key in ("Eligible genes", "Ranked genes", "Top K")}
+    details.update(selection)
     if options.method == MAD:
         details["Zero MAD"] = int((ranked == 0).sum())
         if details["Zero MAD"]:

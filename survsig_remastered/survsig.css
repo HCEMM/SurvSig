@@ -67,7 +67,7 @@ main#stMain:focus-visible::before { box-shadow: none; }
     border-bottom: 1px solid var(--ss-line);
 }
 .stApp:has([data-testid="stExpandSidebarButton"]) .st-key-main_analysis_tabs > div > [role="tablist"] {
-    padding-left: 170px;
+    padding-left: 125px;
 }
 .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"] {
     position: relative;
@@ -198,10 +198,10 @@ main#stMain:focus-visible::before { box-shadow: none; }
     background: white;
     padding: 3px 7px;
     border-radius: 7px;
-    margin-left: 4px;
+    margin: 4px 0 0 4px;
 }
 .stApp [data-testid="stHeaderLogoContainer"] a { margin: 0; padding: 0; }
-.stApp [data-testid="stHeaderLogoContainer"] img { width: 90px; height: auto; }
+.stApp [data-testid="stHeaderLogoContainer"] img { display: block; width: 45px; height: 45px; }
 .stApp [data-testid="stExpandSidebarButton"] {
     width: 30px;
     height: 32px;
@@ -506,7 +506,7 @@ section[data-testid="stSidebar"] {
     position: sticky;
     top: 0;
     z-index: 20;
-    padding: 17px 58px 17px 165px;
+    padding: 17px 58px 17px 120px;
     background: white;
     border-bottom: 1px solid var(--ss-line);
 }

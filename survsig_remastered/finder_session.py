@@ -185,7 +185,7 @@ def apply_finder(source, active, options, cache, source_key, target_key, *, labe
                     reference = replace(reference, warnings=(*reference.warnings, notice))
             reference = replace(reference, details={**reference.details, "Model status": status})
     else:
-        reference = expression_result(source, options, cache, source_key)
+        reference = expression_result(source, options, cache, source_key, max_genes=gene_limit(active_samples))
     result = project_result(reference, active, options, cache, target_key)
     check_gene_count(active_samples, len(result.genes))
     if not result.genes.is_unique:

@@ -115,7 +115,7 @@ def test_expression_presets_fill_editable_colors_and_update_preview(tmp_path):
 
     app = _heatmap_app(tmp_path).run()
     preset = "heatmap_expression_palette"
-    original = "Original SurvSig (blue-white-red)"
+    original = "blue-white-red"
     keys = ("bot_color_hm", "middle_min_color_hm", "middle_color_hm", "middle_max_color_hm", "top_color_hm")
     named_palettes = heatmap_palettes()
     assert app.selectbox(key=preset).value == "garnet"
@@ -143,6 +143,17 @@ def test_expression_presets_fill_editable_colors_and_update_preview(tmp_path):
     assert app.session_state.render_calls == 4
     assert app.session_state.render_expression_colors == legacy
     assert app.selectbox(key=preset).value == original
+
+
+def test_legacy_expression_palette_label_survives_a_rerun(tmp_path):
+    app = _heatmap_app(tmp_path)
+    app.session_state["heatmap_expression_palette"] = "Original SurvSig (blue-white-red)"
+    app.run()
+    assert not app.exception
+    assert app.selectbox(key="heatmap_expression_palette").value == "blue-white-red"
+    assert app.session_state.render_expression_colors == (
+        "#0000FF", "#B3B3FF", "#FFFFFF", "#FFB3B3", "#FF0000",
+    )
 
 
 def test_pancancer_expression_preset_and_percentiles_redraw_automatically(tmp_path):

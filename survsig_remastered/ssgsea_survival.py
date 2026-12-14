@@ -10,10 +10,18 @@ import streamlit as st
 
 from .analysis_data_cache import cache_analysis_data
 from .cache_policy import ML_CACHE_TTL_SECONDS
+from .elbow import BOTH, ELBOW
 from .numerical_cache import _content_key
 from .results_export import CsvResult
 from .sample_processing import add_cox_membership, finder_note, restore_survival_tables, sample_summary
-from .ssgsea_groups import default_scan_step, group_scores, matched_scores, valid_endpoint
+from .ssgsea_groups import (
+    ELBOW_LABELS,
+    default_scan_step,
+    elbow_partition,
+    group_scores,
+    matched_scores,
+    valid_endpoint,
+)
 from .ssgsea_plots import (
     export_profile,
     group_color_settings,
@@ -26,7 +34,7 @@ from .ssgsea_plots import (
 
 _TABLES = "_ssgsea_survival_tables"
 _GROUPS = "_ssgsea_surv_grouping"
-_COLORS = {"Low": "#377eb8", "Intermediate": "#4daf4a", "High": "#e41a1d"}
+_COLORS = {"Low": "#377eb8", "Intermediate": "#4daf4a", "Rest": "#637897", "High": "#e41a1d"}
 
 
 def _revision(*parts) -> str:
@@ -48,10 +56,25 @@ def _group_controls(scores, survival, scope):
     else:
         name = scores.columns[0]
         left.write(f"**{name}** · {scores.attrs['matched_genes'][name]} genes")
-    method, options = separation_controls(
+    method, options, ready = separation_controls(
         right, st, scope=_revision(scope, name), values=lambda: matched_scores(scores[name], survival).NES,
     )
-    return name, method, options
+    return (name, method, options), ready
+
+
+def _elbow_preview(controls, values, unit, mode):
+    """Preview distribution-only cutoffs. An unresolved draft must leave applied results intact."""
+    try:
+        thresholds, codes = elbow_partition(values, mode)
+    except ValueError as error:
+        controls.warning(str(error))
+        return False
+    counts = np.bincount(codes)
+    groups = " · ".join(f"{name} {n:,} ({n / len(values):.1%})"
+                        for name, n in zip(ELBOW_LABELS[mode], counts, strict=True))
+    cutoffs = " and ".join(f"{value:.6g}" for value in thresholds)
+    controls.caption(f"Preview · {unit} cutoff{'s' if len(thresholds) > 1 else ''} {cutoffs} · {groups}")
+    return True
 
 
 def separation_controls(selector, controls, *, scope, values, unit="NES"):
@@ -59,9 +82,11 @@ def separation_controls(selector, controls, *, scope, values, unit="NES"):
     gene = unit == "Expression"
     key = "gene_surv" if gene else "ssgsea_surv"
     method = selector.selectbox("Separation method", [
-        "Automatic", "Median", "Single percentile", "Two percentiles", f"{unit} cutoff",
-    ], persist_state="page", key=f"{key}_method")
+        "Automatic", ELBOW, "Median", "Single percentile", "Two percentiles", f"{unit} cutoff",
+    ], format_func=lambda label: "Automatic (Log-rank)" if label == "Automatic" else label,
+       persist_state="page", key=f"{key}_method")
     options = {}
+    ready = True
     if method == "Automatic":
         limits, step = controls.columns([2, 1])
         options["interval"] = limits.slider("Percentile range", 5, 95, (10, 90), persist_state="page", key=f"{key}_range")
@@ -82,16 +107,20 @@ def separation_controls(selector, controls, *, scope, values, unit="NES"):
         if default == 5:
             message += "Large cohort. Step 5 is the default. Choose 1 for the full grid. "
         st.caption(message + "Exploratory analysis. The smallest raw log-rank p-value selects the cutoff on this cohort.")
+    elif method == ELBOW:
+        population = "all finite expression values" if gene else "finite NES values with a valid endpoint"
+        mode = options["elbow_mode"] = controls.selectbox(
+            "Elbow mode", list(ELBOW_LABELS), key=f"{key}_elbow_mode", persist_state="page",
+            help=(f"Find bends in the ordered distribution of {population}. Each group needs at least "
+                  "5 samples and 10% of this population. Ties at a cutoff stay in the higher interval."),
+        )
+        controls.caption("Elbows mark changes in the distribution. Survival outcomes do not select the cutoffs.")
+        ready = _elbow_preview(controls, values(), unit, mode)
     elif method == "Single percentile":
         options["percentile"] = controls.slider("Percentile", 10, 90, 50, persist_state="page", key=f"{key}_percentile")
     elif method == "Two percentiles":
         options["limits"] = controls.slider(
             "Lower and upper percentiles", 10, 90, (33, 66), persist_state="page", key=f"{key}_limits",
-        )
-        options["exclude"] = controls.toggle(
-            "Exclude Intermediate from survival analyses", persist_state="page", key=f"{key}_exclude",
-            help=("Keep these points on both profiles but omit them from Kaplan–Meier, survival tables and Cox."
-                  if gene else "Remove this group from Kaplan–Meier, survival tables, the heatmap and the Cox model."),
         )
     elif method == f"{unit} cutoff":
         measured = values()
@@ -106,7 +135,13 @@ def separation_controls(selector, controls, *, scope, values, unit="NES"):
             help=("The initial cutoff is the median of all finite expression values in the selection."
                   if gene else "The initial cutoff is the median NES among samples with a valid endpoint."),
         )
-    return method, options
+    if method == "Two percentiles" or options.get("elbow_mode") == BOTH:
+        options["exclude"] = controls.toggle(
+            "Exclude Intermediate from survival analyses", persist_state="page", key=f"{key}_exclude",
+            help=("Keep these points on both profiles but omit them from Kaplan–Meier, survival tables and Cox."
+                  if gene else "Remove this group from Kaplan–Meier, survival tables, the heatmap and the Cox model."),
+        )
+    return method, options, ready
 
 
 @cache_analysis_data(max_entries=1)
@@ -116,8 +151,8 @@ def _applied_groups(revision, name, method, options, _scores, _survival):
 
 def _grouping(data, scores, scope):
     st.subheader("Survival groups", anchor=False)
-    draft = _group_controls(scores, data.survival, scope)
-    if st.button("Apply grouping", type="primary", key="ssgsea_surv_apply"):
+    draft, ready = _group_controls(scores, data.survival, scope)
+    if st.button("Apply grouping", type="primary", key="ssgsea_surv_apply", disabled=not ready):
         if st.session_state.get(_GROUPS) != (scope, draft):
             clear_survival()
         st.session_state[_GROUPS] = scope, draft
@@ -126,7 +161,8 @@ def _grouping(data, scores, scope):
     _, applied = st.session_state[_GROUPS]
     name, method, options = applied
     if draft != applied:
-        st.info("Apply grouping to update the results and downloads. The last applied groups are shown below.")
+        st.info("Apply grouping to update the results and downloads. The last applied groups are shown below."
+                if ready else "Results and downloads still use the last applied groups.")
     revision = _revision(scope, applied)
     try:
         thresholds = {key: value for key, value in options.items() if key != "exclude"}
@@ -143,7 +179,7 @@ def group_summary(name, method, result, exclude, *, endpoint=None, actions=None)
     profile = result.profile
     unit = "Expression" if endpoint is not None else "NES"
     cutoffs = " and ".join(f"{number:.6g}" for number in result.thresholds)
-    label = method
+    label = f"{method} · {result.elbow_mode}" if result.elbow_mode else method
     if result.scan is not None:
         best = result.scan.loc[result.scan.P_Value.idxmin()]
         label = f"Automatic · percentile {best.Threshold_Percentage:g} · {len(result.scan)} tested · exploratory"
@@ -170,7 +206,7 @@ def group_summary(name, method, result, exclude, *, endpoint=None, actions=None)
     return group_color_settings(palette)
 
 
-def show_profiles(profile, thresholds, colors, exclude, *, scope="ssgsea"):
+def show_profiles(profile, thresholds, colors, exclude, *, scope="ssgsea", elbow=False):
     from .analysis_tabs import _analysis_errors
 
     unit = "Expression" if scope == "gene" else "NES"
@@ -179,7 +215,8 @@ def show_profiles(profile, thresholds, colors, exclude, *, scope="ssgsea"):
     ordered, jitter = panels(minimum=390)
     with ordered, _analysis_errors(f"Ordered {label} profile"):
         st.markdown(f"**Ordered {label} profile**")
-        show_plot(profile_plot(profile, thresholds, colors, exclude), "profile", exporter=export_profile, scope=scope)
+        show_plot(profile_plot(profile, thresholds, colors, exclude, elbow=elbow), "profile",
+                  exporter=export_profile, scope=scope)
     with jitter, _analysis_errors(f"Jittered {label} scatter"):
         st.markdown(f"**Jittered {label} scatter**")
         show_plot(jitter_plot(profile, thresholds, colors, exclude), "profile_jitter", exporter=export_profile,
@@ -211,6 +248,8 @@ def show_threshold_scan(result, *, endpoint=None):
 
 def add_cutoffs(table, result, options):
     """Keep the applied grid in Standard and Full exports, including single-point scans."""
+    if result.elbow_mode:
+        table["Cutoff mode"] = result.elbow_mode
     for position, cutoff in enumerate(result.thresholds, 1):
         table[f"Cutoff {position}"] = cutoff
     if result.scan is not None:
@@ -279,7 +318,7 @@ def _results(data, views, sets, scores, grouping, exports):
     if len(result.profile) < len(scores):
         st.caption(f"{len(scores) - len(result.profile):,} of {len(scores):,} scored samples lack "
                    "a valid endpoint or a finite score for this gene set.")
-    show_profiles(result.profile, result.thresholds, colors, exclude)
+    show_profiles(result.profile, result.thresholds, colors, exclude, elbow=method == ELBOW)
 
     km, heatmap = panels(minimum=390)
     with km, _analysis_errors("Kaplan–Meier"):

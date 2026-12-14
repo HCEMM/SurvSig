@@ -64,6 +64,38 @@ st.session_state.exported = exports
     return app.run()
 
 
+def test_suggested_k_is_a_draft_until_applied_and_no_elbow_never_reuses_it(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from survsig_remastered import elbow
+
+    app = panel(tmp_path)
+    scores = np.r_[120, 96, 72, 48, np.arange(16, 0, -1)]
+    x = pd.DataFrame(np.outer(scores, [-1., 1.] * 6), index=[f"G{i}" for i in range(len(scores))])
+    app.session_state.source = replace(cohort(), expression=x)
+    app.selectbox(key="gf:expr:method").select(core.SD).run()
+    assert app.selectbox(key="gf:expr:selection").value == "Manual"
+    app.number_input(key="gf:expr:count").set_value(10).run()
+    app.button(key="gf_apply").click().run()
+    assert len(app.session_state.returned) == 10
+    with monkeypatch.context() as patch:
+        patch.setattr(elbow, "_bend", lambda *args: 1 / 0)
+        app.button(key="gf_suggest").click().run()
+        assert app.number_input(key="gf:expr:count").value == 5
+        assert len(app.session_state.returned) == 10
+        app.button(key="gf_apply").click().run()
+        assert len(app.session_state.returned) == 5
+        app.selectbox(key="gf:expr:selection").select(core.ELBOW).run()
+        app.button(key="gf_apply").click().run()
+        settings = app.session_state.exported["finder_settings.csv"].table.iloc[0]
+        assert settings["Gene number selection"] == core.ELBOW and settings["Applied K"] == 5
+    app.session_state.source = replace(cohort(), expression=x * 0, cache_token="flat")
+    app.button(key="gf_apply").click().run()
+    assert not app.exception and any("No clear elbow detected" in msg.value for msg in app.warning)
+    assert app.session_state.returned is None and not app.session_state.exported
+    app.toggle(key="opened").set_value(False).run()
+    assert app.session_state.returned is None
+
+
 def test_explicit_run_and_hidden_reuse(tmp_path, monkeypatch):
     app = panel(tmp_path)
     assert not app.exception and app.session_state.returned is None

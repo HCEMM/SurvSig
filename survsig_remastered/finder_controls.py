@@ -10,6 +10,7 @@ from .finder_core import (
     CLASSIFIERS,
     CLINICAL,
     CONTINUOUS,
+    ELBOW,
     KRUSKAL,
     MAD,
     MANN,
@@ -58,12 +59,25 @@ def _seed(panel, prefix):
     return _integer(panel, "Random state", prefix + "seed", 42, 1, 2**32 - 1)
 
 
+def _gene_number(primary, prefix, default, limit):
+    mode = _choice(
+        primary.cell(), "Gene number selection", ("Manual", ELBOW), prefix + "selection",
+        help="Estimate where the full reference score curve flattens. Automatic selection uses the "
+             f"elbow up to {limit:,} eligible genes. Choose Manual to set K and see the suggestion alongside it.",
+    )
+    if mode == ELBOW:
+        return None, True
+    count = _integer(primary.cell(), "Top genes (K)", prefix + "count", default, 1, limit,
+                     help="Number retained from the reference ranking before filtering and transfer.")
+    return count, False
+
+
 def expression_controls(source, cache, source_key, *, legacy, cross_cohort, max_genes):
     from .finder_dataset import _COHORT_DEFAULTS, _RANKING_METHODS
     from .finder_expression import expression_axes, variation_axes
 
     default, components, percentile, requested, ranking = _COHORT_DEFAULTS[source.cohort]
-    primary = st.grid(3, min_column_width=190)
+    primary = st.grid(4, min_column_width=190)
     method = _choice(
         primary.cell(), "Selection method", ("PCA", "ICA", "FA", "SVD", SD, "NMF", MAD), EXPR + "method",
         SD if len(source.expression) == 1 else default,
@@ -82,12 +96,11 @@ def expression_controls(source, cache, source_key, *, legacy, cross_cohort, max_
     if not variation:
         maximum = min(len(genes), len(samples), 50)
         components = _integer(primary.cell(), "Components", EXPR + "components", components, 1, maximum)
-    count = _integer(primary.cell(), "Top genes (K)", EXPR + "count", requested, 1, limit,
-                     help="Number retained from the reference ranking before filtering and transfer.")
+    count, elbow = _gene_number(primary, EXPR, requested, limit)
     if variation:
         st.caption("Median absolute deviation around the median, without rescaling." if method == MAD
                    else "Population standard deviation on the original expression scale.")
-        return FinderOptions(method=method, legacy=legacy, count=count)
+        return FinderOptions(method=method, legacy=legacy, count=count, elbow=elbow)
     advanced = st.expander("Advanced Finder settings")
     inputs = advanced.grid(3, min_column_width=190, vertical_alignment="top")
     if components == 1:
@@ -106,7 +119,7 @@ def expression_controls(source, cache, source_key, *, legacy, cross_cohort, max_
         advanced.caption(f"{variance_source} · Keep genes with variance strictly above percentile {percentile:g}. "
                          "Ties at the threshold are excluded.")
     return FinderOptions(
-        method=method, legacy=legacy, count=count, components=components, seed=seed, ranking=ranking,
+        method=method, legacy=legacy, count=count, elbow=elbow, components=components, seed=seed, ranking=ranking,
         percentile=percentile if use else None, variance_source=variance_source,
     )
 
@@ -154,7 +167,7 @@ def clinical_controls(source, *, legacy, max_genes):
     if len(groups) == 2:
         st.caption(f"Group A · {groups[0]} ({counts[groups[0]]:,})     |     Group B · {groups[1]} ({counts[groups[1]]:,})")
     methods = CLINICAL if len(groups) == 2 else tuple(m for m in CLINICAL if m != MANN)
-    primary = st.grid(2, min_column_width=245)
+    primary = st.grid(3, min_column_width=215)
     method = _choice(
         primary.cell(), "Selection method", methods, CLIN + "method", ANN,
         format_func=lambda name: f"{name} (ANN)" if name == ANN else name,
@@ -207,8 +220,8 @@ def clinical_controls(source, *, legacy, max_genes):
     opts.update(balancing)
     if not rank_test:
         maximum = min(max_genes, available, balancing.get("keep_genes") or max_genes)
-        opts["count"] = _integer(primary.cell(), "Top genes (K)", CLIN + "count",
-                                 1000 if available >= 2500 else maximum // 2, min(5, maximum), maximum)
+        default = 1000 if available >= 2500 else max(5, maximum // 2)
+        opts["count"], opts["elbow"] = _gene_number(primary, CLIN, default, maximum)
         advanced.caption("Stratified split · at least 20% held out. Model evaluation requires every group in the holdout.")
         if method in CLASSIFIERS and balancing:
             advanced.caption("Groups are balanced before splitting. Model results describe the balanced subset only.")

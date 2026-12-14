@@ -34,6 +34,40 @@ def cohort(rows, names):
     )
 
 
+def test_elbow_uses_full_reference_then_active_pancancer_limit(monkeypatch):
+    from survsig_remastered import finder_expression
+    from survsig_remastered.finder_session import apply_finder
+
+    scores = np.r_[np.linspace(300, 10, 950), np.linspace(9.999, 0, 5000)]
+    source = cohort(np.column_stack([-scores, scores]), [f"G{i}" for i in range(len(scores))])
+    # Only three matching genes in the active cohort, including one beyond the budget.
+    active = cohort(np.ones((3, 10_205)), ["G0", "G733", "G734"])
+    cache = FinderCache()
+    options = FinderOptions(method=SD, count=2)
+    manual = apply_finder(source, active, options, cache, b"ref", b"active")
+    assert manual.result.details["Suggested K"] == 950 and len(manual.result.genes) == 1
+    monkeypatch.setattr(finder_expression, "_variation", lambda *args: pytest.fail("recomputed SD"))
+    auto = apply_finder(source, active, replace(options, count=None, elbow=True), cache, b"ref", b"active")
+    assert auto.result.genes.tolist() == ["G0", "G733"]
+    row = auto.exports()["finder_settings.csv"].table.iloc[0]
+    assert row["Suggested K"] == 950
+    assert row["Applied K"] == row["Transfer limit"] == row["Elbow K within limit"] == 734
+    assert row["Transferred"] == 2 and row["Gene number selection"] == "Automatic (Elbow)"
+    assert auto.result.table["Top K"].sum() == 734
+    assert len(auto.result.table) == len(scores)
+
+
+def test_elbow_capped_in_tied_block_keeps_only_complete_blocks():
+    scores = np.r_[100, 90, 90, 65, 36, np.arange(15, 0, -1)]
+    source = cohort(np.column_stack([-scores, scores]), [f"G{i}" for i in range(len(scores))])
+    opts = FinderOptions(method=SD, elbow=True)
+    auto = expression_result(source, opts, FinderCache(), None, max_genes=2)
+    assert auto.details["Suggested K"] == 6 and auto.genes.tolist() == ["G0"]
+    source.expression.iloc[0] = source.expression.iloc[1]
+    with pytest.raises(ValueError, match="split the top tied scores"):
+        expression_result(source, opts, FinderCache(), None, max_genes=2)
+
+
 def test_partial_gene_never_loses_other_genes_measurements_unless_legacy():
     source = cohort([range(9), [0, 0, 2, 2, np.inf, 4, 4, 6, 6]], "AB")
     original = source.expression.copy()

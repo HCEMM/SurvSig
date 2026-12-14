@@ -6,6 +6,10 @@ LIMIT_ENV = "SURVSIG_MAX_SAMPLES"
 MAX_GENES = 3_000
 MAX_MATRIX_VALUES = 7_500_000
 
+# Advisory only. These thresholds never change admission, plotting or analysis.
+WARN_SAMPLES = 2_000
+WARN_GENES = 1_000
+
 INTERACTIVE_POINT_LIMIT = 1_000_000
 SVG_POINT_LIMIT = 2_000
 # The consensus heatmap is square in the sample count, independent of scatter points.
@@ -33,6 +37,20 @@ def gene_limit(sample_count: int) -> int:
     if sample_count < 0:
         raise ValueError("Sample count cannot be negative.")
     return min(MAX_GENES, MAX_MATRIX_VALUES // sample_count) if sample_count else MAX_GENES
+
+
+def workload_notice(sample_count: int, gene_count: int = 0) -> str | None:
+    """Describe large selections using the filtered cohort and the applied gene list."""
+    if sample_count <= 0 or over_limit(sample_count) or gene_count > gene_limit(sample_count):
+        return None
+    counts = []
+    if sample_count > WARN_SAMPLES:
+        counts.append(f"**{sample_count:,} samples**")
+    if gene_count > WARN_GENES:
+        counts.append(f"**{gene_count:,} genes**")
+    if not counts:
+        return None
+    return f"With {' and '.join(counts)} selected, calculations and plots may take longer."
 
 
 def gene_limit_message(sample_count: int, gene_count: int) -> str:

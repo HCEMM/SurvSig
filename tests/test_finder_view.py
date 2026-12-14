@@ -64,6 +64,24 @@ def test_dense_score_plot_keeps_every_rank_without_occluding_white_borders():
     assert any(note.text == "K = 100" for note in figure.layout.annotations)
 
 
+def test_elbow_plot_distinguishes_applied_and_suggested_k_on_both_backends(monkeypatch):
+    from survsig_remastered import finder_plots
+    from survsig_remastered.large_plots import render_image
+
+    ranks = np.arange(1, 21)
+    rows = pd.DataFrame({"Rank": ranks, "Gene": ranks.astype(str), "Score": 1 / ranks,
+                         "Selected": ranks <= 10})
+    plot = ranking_plot(rows, FinderOptions(), 10, elbow_rank=4)
+    assert [shape.x0 for shape in plot.layout.shapes] == [10, 4]
+    assert plot.layout.shapes[0].line.color != plot.layout.shapes[1].line.color
+    merged = ranking_plot(rows, FinderOptions(), 10, elbow_rank=10)
+    assert len(merged.layout.shapes) == 1 and "Elbow" in merged.layout.annotations[0].text
+    monkeypatch.setattr(finder_plots, "use_static", lambda n: True)
+    dense = ranking_plot(rows, FinderOptions(), 10, elbow_rank=4)
+    assert dense.reference[0] == 10 and dense.elbow_rank == 4
+    assert render_image(dense, "png").startswith(b"\x89PNG")
+
+
 @pytest.mark.parametrize("count,backend", [(2000, "scatter"), (2001, "scattergl"), (20001, "scattergl")])
 def test_effect_plot_keeps_gene_hover_and_original_p_values_across_backends(count, backend):
     ranks = np.arange(1, count + 1)

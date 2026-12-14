@@ -16,6 +16,8 @@ SurvSig helps researchers ask whether a gene signature separates tumor samples i
 
 ## ✨ What’s new
 
+- 🌐 **Full TCGA PanCancer.** Explore all **10,205 samples across 33 cancer types** with up to **734 genes**. Filter the cohort to work with more genes. The sidebar shows your [current gene limit](#-working-with-pancancer).
+- 📐 **Elbow selection in three tabs.** Use the shape of the ranked curve to choose how many genes to keep in **Gene Set Finder** or where to split samples in **ssGSEA** and **Single Gene**. [Try it with the demo](#-choosing-an-elbow).
 - ⚡ **Faster ssGSEA scoring.** In a local test with 5,000 TCGA samples and 1,200 genes, scoring took **6.22 s**, down from 19.97 s. All 30,000 normalized scores matched. [Benchmark details](docs/performance.md)
 - 🎨 **Heatmaps powered by [TileSig](https://github.com/HCEMM/TileSig).** Adjust annotation angles, label sizes, legends and aspect ratio in Clustering and ssGSEA Survival. Export the result as PNG or PDF.
 - 📊 **More ways to explore clinical data.** Follow sample groups in a Sankey diagram, rank associations, compare adjusted survival curves or inspect individual follow-up times.
@@ -44,7 +46,25 @@ To use your own genes, choose **My list** and paste symbols or upload a TXT, CSV
 
 Find the study reference beside the dataset selector. Classic KEGG Pathways requires a separate local reference. KEGG Mapper is also available.
 
-**TCGA PanCancer** opens with no tumor types selected. Choose individual types or use **Select all tumor types** to include all 10,205 samples. The full cohort supports up to 734 genes. The sidebar updates the [gene limit](docs/local-setup.md#sample-and-gene-limits) as you filter samples. Clustering draws the heatmap and survival plot automatically when the selected groups support them.
+## 🌐 Working with PanCancer
+
+Choose **TCGA** under **Collection**. **PanCancer** opens with an empty selection. Pick one or more **Loaded tumor types** or click **Select all tumor types**. Clustering draws the heatmap automatically and adds a survival plot when the groups have sufficient follow-up data.
+
+**Choose samples first.** The selected matrix can contain up to 7,500,000 values and 3,000 distinct genes. With 5,000 samples you can use 1,500 genes. With all 10,205 samples you can use 734. If the list is too long, SurvSig keeps your input while you adjust the list or sample filters. [See the limits and local settings](docs/local-setup.md#sample-and-gene-limits).
+
+## 📐 Choosing an elbow
+
+An elbow marks a change in slope along an ordered curve. The meaning of that point depends on what you ranked.
+
+| Where | What the elbow selects | How to use it |
+| --- | --- | --- |
+| [Gene Set Finder](survsig_remastered/guide/images/finder-plot.jpg) | The number of top-ranked genes to keep (K) before further filtering. | Choose **Automatic (Elbow)** under **Gene number selection**. In manual mode, click **Use suggested K** to preview the change. Confirm with **Apply Finder settings**. |
+| [ssGSEA → Survival](survsig_remastered/guide/images/elbow.jpg) | Cutoffs on ordered normalized enrichment scores (NES) for samples with a valid survival endpoint. | In the NE50 demo, choose **NON-NE GENES** and select **Elbow (Distribution)** under **Separation method**. |
+| [Single Gene → Survival](survsig_remastered/guide/images/single-elbow.jpg) | Cutoffs on all finite expression values in the selection. Only samples with a valid endpoint enter the survival plot. | Try **ASCL1** in George-SCLC and select **Elbow (Distribution)**. |
+
+In either Survival view, choose **Lower elbow**, **Upper elbow** or **Both elbows**. Preview the group sizes, then click **Apply grouping**. In the NE50 example, **Both elbows** splits the 77 eligible NON-NE GENES scores into 8 Low, 61 Intermediate and 8 High. If a bend is unclear, try an available single elbow or set the cutoff manually.
+
+**Elbow (Distribution)** uses the values on the curve without testing survival differences. **Automatic (Log-rank)** compares survival across candidate cutoffs. Treat both analyses as exploratory. Search **Help** for `Elbow` to see the illustrated steps.
 
 ## 💻 Run locally
 
@@ -81,7 +101,7 @@ Select **A** under **Group** to see how three samples with expression data can h
 
 Nemes K, et al. [SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms](https://doi.org/10.1016/j.csbj.2025.06.010). *Computational and Structural Biotechnology Journal*. 2025, 27, 2574–2583.
 
-Please also cite the cohort and reference databases you use. Report the filters, endpoint and grouping settings, including the percentile step for automatic cutoffs. A saved session may contain sample identifiers. Keep it private.
+Please also cite the cohort and reference databases you use. Report the filters, endpoint and grouping method. For Elbow, record the applied K or the mode and cutoffs. For a log-rank scan, include the percentile range and step. A saved session may contain sample identifiers. Keep it private.
 
 ## 📄 License
 

@@ -173,6 +173,8 @@ def _app():
     n = state.get("n", 42)
     ids = pd.Index([f"sample-{i}" for i in range(n)])
     values = np.arange(1, n + 1, dtype=float)
+    if state.get("bends"):
+        values = np.r_[np.arange(-80, 0, 10), np.linspace(0, 1, n - 16), np.arange(11, 91, 10)]
     if state.get("partial", False):
         values[0] = np.nan
     if state.get("small"):
@@ -228,6 +230,43 @@ def test_applied_manual_groups_follow_endpoint_masks_without_moving_the_cutoff()
     assert changed.Included.iloc[-1] and not changed.Included.iloc[0]
     app.session_state.gene = "Y"
     assert not _run(app)
+
+
+def test_unresolved_elbow_keeps_last_applied_gene_results():
+    app = AppTest.from_function(_app)
+    _run(app)
+    previous = _apply(app, "Median")["gene_groups.csv"]
+    app.selectbox(key="gene_surv_method").select("Elbow (Distribution)")
+    tables = _run(app)
+    assert app.button(key="gene_surv_apply").disabled
+    assert any("No clear elbow" in warning.value for warning in app.warning)
+    pd.testing.assert_frame_equal(tables["gene_groups.csv"], previous)
+
+
+def test_gene_elbow_draft_mask_and_one_tail_contrasts():
+    app = AppTest.from_function(_app)
+    app.session_state.bends = True
+    _run(app)
+    app.selectbox(key="gene_surv_method").select("Elbow (Distribution)")
+    assert not _run(app)
+    assert app.selectbox(key="gene_surv_elbow_mode").value == "Both elbows"
+    assert any("Low 8" in x.value and "High 8" in x.value for x in app.caption)
+    app.toggle(key="gene_surv_exclude").set_value(True)
+    app.button(key="gene_surv_apply").click()
+    tables = _run(app)
+    assert "gene_threshold_scan.csv" not in tables
+    membership = tables["gene_groups.csv"]
+    assert membership["Cutoff mode"].eq("Both elbows").all()
+    assert membership["Cutoff 1"].eq(0.).all() and membership["Cutoff 2"].eq(11.).all()
+    assert membership.Included.sum() == tables["gene_survival_summary.csv"].Cluster_Size.sum() == 15
+    assert membership.Exclusion.eq("Intermediate excluded").sum() == 26
+    app.selectbox(key="gene_surv_elbow_mode").select("Upper elbow")
+    assert _run(app)["gene_groups.csv"].equals(membership)
+    app.button(key="gene_surv_apply").click()
+    tables = _run(app)
+    assert tables["gene_pairwise.csv"].Comparison.tolist() == ["High vs Rest"]
+    assert "Cutoff 2" not in tables["gene_groups.csv"]
+    assert tables["gene_groups.csv"].Included.sum() == 41
 
 
 def test_active_scan_is_explicit_and_never_reruns_on_hidden_or_expired_views(monkeypatch):

@@ -291,7 +291,7 @@ def _discard_stale_clustering_outputs(
 
 def render_analysis_tabs(
     tabs: dict[str, DeltaGenerator], data: CohortData, legacy_root: Path, gene_source: str,
-    *, filters: dict | None = None,
+    *, filters: dict | None = None, report_workload=None,
 ) -> None:
     """Run gene selection and clustering on the globally filtered cohort."""
     from .session_artifacts import session_paths
@@ -327,6 +327,13 @@ def render_analysis_tabs(
         if uploaded_groups is None:
             selected = None
             selection = None
+    if report_workload is not None:
+        if selected is not None:
+            report_workload(data.expression.shape[1], selected.shape[0])
+        elif selection is None and gene_source != "finder":
+            # Invalid input already has a blocking notice. An empty but valid
+            # manual list still has a GeneSelection, and Finder may be pending.
+            report_workload()
     results = ClusterResults()
     if selected is None or selected.empty:
         clear_gene_subset()

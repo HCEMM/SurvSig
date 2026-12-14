@@ -16,7 +16,7 @@ SurvSig helps researchers ask whether a gene signature separates tumor samples i
 
 ## ✨ What’s new
 
-- 🌐 **Full TCGA PanCancer.** Explore all **10,205 samples across 33 cancer types** with up to **734 genes**. Filter the cohort to work with more genes. The sidebar shows your [current gene limit](#-working-with-pancancer).
+- 🌐 **Full TCGA PanCancer.** Explore all **10,205 samples across 33 cancer types**. Filter the cohort to work with more genes. The sidebar shows your [current gene limit](#-working-with-pancancer).
 - 📐 **Elbow selection in three tabs.** Use the shape of the ranked curve to choose how many genes to keep in **Gene Set Finder** or where to split samples in **ssGSEA** and **Single Gene**. [Try it with the demo](#-choosing-an-elbow).
 - ⚡ **Faster ssGSEA scoring.** In a local test with 5,000 TCGA samples and 1,200 genes, scoring took **6.22 s**, down from 19.97 s. All 30,000 normalized scores matched. [Benchmark details](docs/performance.md)
 - 🎨 **Heatmaps powered by [TileSig](https://github.com/HCEMM/TileSig).** Adjust annotation angles, label sizes, legends and aspect ratio in Clustering and ssGSEA Survival. Export the result as PNG or PDF.

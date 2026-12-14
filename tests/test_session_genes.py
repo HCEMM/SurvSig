@@ -61,6 +61,9 @@ def _app():
         restore(state.pop("payload"))
     if state.get("_restored_genes"):
         selected = restored_selection(data, paths, exports, visible=True)
+        if selected is None:
+            state.active = None
+            return
     else:
         selected = select_input(data, paths, exports, slot="active", visible=True)
     settings = exports.get("finder_settings.csv")
@@ -106,6 +109,22 @@ def test_changed_cohort_warns_and_exports_only_measured_genes(genes):
     assert app.session_state.saved["groups"] == {"ASCL1": "01"}
     assert app.session_state.saved["genes"] == ["ASCL1"]
     assert "No measured expression" in app.session_state.report.Status.tolist()
+
+
+def test_restored_list_pauses_and_recovers_intact_after_filter_change(genes):
+    small = pd.DataFrame(1.0, index=[f"G{i}" for i in range(751)], columns=genes.columns)
+    payload = _saved(small, "finder")
+    app = _load(small, payload)
+    app.session_state.expression = pd.DataFrame(columns=range(10000))
+    app.run()
+    assert not app.exception and app.session_state.active is None
+    assert any("750" in w.value for w in app.sidebar.warning)
+    assert app.button(key="session_genes_edit") and app.button(key="session_genes_clear")
+    assert app.session_state["_restored_genes"][0] == payload
+    app.session_state.expression = small
+    app.run()
+    assert not app.exception and not app.warning
+    pd.testing.assert_frame_equal(app.session_state.active, small)
 
 
 @pytest.mark.parametrize("edit", [True, False])

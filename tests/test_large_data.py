@@ -2,7 +2,7 @@
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from survsig_remastered.large_data import LIMIT_ENV, over_limit, sample_limit, use_static
+from survsig_remastered.large_data import LIMIT_ENV, check_gene_count, gene_limit, over_limit, sample_limit, use_static
 
 
 @pytest.mark.parametrize("configured", [None, "", "invalid", "5.5", "-1"])
@@ -10,9 +10,22 @@ def test_limit_and_display_budget(monkeypatch, configured):
     monkeypatch.delenv(LIMIT_ENV, raising=False)
     if configured is not None:
         monkeypatch.setenv(LIMIT_ENV, configured)
-    assert sample_limit() == 5000
-    assert not over_limit(5000) and over_limit(5001)
+    assert sample_limit() == 10_205
+    assert not over_limit(10_205) and over_limit(10_206)
     assert not use_static(1_000_000) and use_static(1_000_001)
+
+
+@pytest.mark.parametrize("samples,allowed", [
+    (0, 3000), (1, 3000), (2500, 3000), (2501, 2998),
+    (5000, 1500), (10_000, 750), (10_205, 734),
+])
+def test_matrix_budget_uses_all_selected_samples_and_rounds_down(monkeypatch, samples, allowed):
+    monkeypatch.setenv(LIMIT_ENV, "0")
+    assert gene_limit(samples) == allowed
+    assert samples * allowed <= 7_500_000
+    check_gene_count(samples, allowed)
+    with pytest.raises(ValueError, match=f"at most {allowed:,} genes"):
+        check_gene_count(samples, allowed + 1)
 
 
 def _selection():

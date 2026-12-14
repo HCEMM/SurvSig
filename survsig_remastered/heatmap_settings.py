@@ -63,7 +63,6 @@ _EXPRESSION_COLORS = (
 )
 _EXPRESSION_PRESET = "heatmap_expression_palette"
 _ORIGINAL_SURVSIG_PALETTE = "Original SurvSig (blue-white-red)"
-_DRAW_BUTTON_LABEL = "Heatmap and Survival Plot"
 _ASPECT_RATIOS = {"Default": None, "1:1": 1., "4:3": 4/3, "3:2": 1.5, "16:9": 16/9, "2:1": 2., "3:4": .75}
 _TEXT_ANGLES = (0, 45, 90, -45, -90)
 _SURVIVAL_STATE = "_clustering_survival_render"
@@ -484,8 +483,10 @@ def show_expression_heatmap(
                 None, annotations, cohort, cancer_type, sample_colors, edit_cluster_colors=sample_palette is None,
             )
             return _export_tracks(tracks, colors, survival), None, None
-        manual_draw = cohort == "TCGA" and st.session_state.get("tcga_tumor_type") == "PanCancer"
-        percentiles = None if manual_draw else _expression_percentiles(matrix_revision, matrix)
+        # PanCancer uses the Z-score toggle for the title, avoiding a separate
+        # full-matrix percentile scan just for the controls.
+        pancancer = cohort == "TCGA" and st.session_state.get("tcga_tumor_type") == "PanCancer"
+        percentiles = None if pancancer else _expression_percentiles(matrix_revision, matrix)
 
         panel = toolbar.popover(
             "Advanced heatmap settings", icon=":material/tune:", key="cluster_heatmap_settings",
@@ -543,7 +544,7 @@ def show_expression_heatmap(
         if not reuse_survival:
             _remove_outputs(survival_plots)
             st.session_state.pop(survival_state, None)
-        layout_revision = order_revision, _table_revision(tracks), settings, dendrograms, manual_draw, appearance
+        layout_revision = order_revision, _table_revision(tracks), settings, dendrograms, appearance
         palette_revision = _table_revision(colors), tuple(gene_colors.items())
         revision = layout_revision, palette_revision
         prior_revision, preview = st.session_state.get(state_key, (None, None))
@@ -558,11 +559,8 @@ def show_expression_heatmap(
             _remove_outputs(heatmaps)
             preview = None
             st.session_state[state_key] = revision, preview
-        draw_requested = not manual_draw or st.sidebar.button(
-            _DRAW_BUTTON_LABEL, key="hm_drawer", icon=":material/grid_view:", width="stretch"
-        )
-        draw_heatmap = (draw_requested or refresh_colors) and (preview is None or manual_draw and preview is False)
-        draw_survival = survival_revision is not None and not reuse_survival and (draw_heatmap or bool(preview))
+        draw_heatmap = preview is None
+        draw_survival = survival_revision is not None and not reuse_survival and preview is not False
         if draw_heatmap or draw_survival:
             from .session_artifacts import ensure_directory
 
@@ -599,8 +597,6 @@ def show_expression_heatmap(
                     st.session_state[survival_state] = survival_revision, survival_preview
         if preview is False:
             st.error("The expression heatmap could not be generated with these settings.")
-        elif not draw_requested and preview is None:
-            st.info(f"Click **{_DRAW_BUTTON_LABEL}** in the sidebar to draw the expression heatmap.")
         # The state retains only the style. Bind the read-only matrix of this
         # rerun so an older prepared matrix is released when its cache expires.
         heatmap_pdf = partial(render_expression_pdf, source, preview) if preview else None

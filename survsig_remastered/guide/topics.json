@@ -30,15 +30,15 @@
       {
         "title": "Choose which samples to include",
         "steps": [
-          "For TCGA, choose one cancer type or **PanCancer**. In PanCancer, narrow **Loaded tumor types** or filter by **Cancer Type** under **Subtype selection**.",
+          "For TCGA, **PanCancer** comes first and starts with no tumor types selected. Choose one or more under **Loaded tumor types** or click **Select all tumor types**. For a single type, you can also choose it directly under **Cancer type**.",
           "Open **Subtype selection**. For each field, any selected value matches. Empty fields leave the samples unchanged.",
           "Under **Combine fields**, select **OR** to match any populated field or **AND** to match all of them. Check the sample count below the filters.",
           "In Alcala, **LC Exclusion** removes LC1–3 samples. In Rousseaux, **NTL Exclusion** removes non-tumoral lung samples. Both groups lack survival data."
         ],
-        "note": "The default limit is 5,000 selected samples. If analysis pauses, use the sidebar count to narrow the selection. No samples are removed automatically. The same limit applies when loading a saved session. **Survival endpoint** changes survival eligibility after filtering.",
+        "note": "The default sample limit is 10,205. The sidebar shows the gene limit for all filtered samples, including those without survival data. **Survival endpoint** changes survival eligibility after filtering. If you exceed a limit, adjust your selection. SurvSig never trims it automatically.",
         "image": "sources",
         "caption": "The sidebar combines filters across fields such as NAPY, NE and Sex.",
-        "keywords": "tumor types subtype selection filters NAPY logic TCGA PanCancer clinical survival time endpoint OS DFI missing samples"
+        "keywords": "tumor types subtype selection filters NAPY logic TCGA PanCancer clinical survival time endpoint OS DFI missing samples matrix size gene limit"
       },
       {
         "title": "Save a session",
@@ -59,7 +59,7 @@
           "Check the cohort, endpoint, counts, filters and methods. A version notice means recalculating may change the saved labels. The clustering settings CSV lists the original and current software versions for restored assignments.",
           "Click **Restore session** to replace the current analysis and open **Clustering**. If the underlying data changed, review the new counts and choose **Recalculate with current data** to discard the saved assignments."
         ],
-        "note": "Save your current session before replacing it. An invalid file, unavailable dataset or missing filter option leaves your current work intact. For a large ZIP, extract the JSON and upload it alone.",
+        "note": "Save your current session before replacing it. Restore checks the same sample, gene and matrix limits. If a limit is exceeded, a file is invalid or a dataset or filter is unavailable, your current work stays intact. For a large ZIP, extract the JSON and upload it alone.",
         "image": "load-session",
         "caption": "The NE50 preview shows 81 samples, 50 genes, five sample clusters and two supplied gene groups.",
         "keywords": "Load session ZIP JSON import restore preview confirmation checksum unsupported version unavailable data changed filters"
@@ -105,10 +105,10 @@
           "**Add genes** extends an ungrouped file with the names in your text editor. With **Use gene list with clusters** on, SurvSig keeps the text for later and uses only the grouped file.",
           "To keep the typed names, remove just the file or click **Clear retained upload** when available. In **Upload** mode, **Clear gene list** clears both the file and typed names."
         ],
-        "note": "Each file can be up to 10 MB. The combined input can contain 3,000 distinct names and 100,000 entries including repeats.",
+        "note": "Each file can be up to 10 MB. Combined input allows 3,000 distinct names and 100,000 entries including repeats. All filtered samples × distinct selected genes after mapping must fit within 7,500,000 values. With 10,205 samples, select up to 734 genes. With 5,000, select up to 1,500. With 2,500 or fewer, select up to 3,000.",
         "image": "paste",
         "caption": "Choose Upload to select a file. You can switch back to Type or paste in the same session.",
-        "keywords": "upload paste excel worksheet delimiter xls import manual list gene cluster file columns header example input gene symbols grouped",
+        "keywords": "upload paste excel worksheet delimiter xls import manual list gene cluster file columns header example input gene symbols grouped matrix size sample limit gene limit PanCancer",
         "example": "Gene,Cluster\nASCL1,A\nINSM1,A\nTP53,B\nRB1,B"
       },
       {
@@ -162,7 +162,7 @@
         "steps": [
           "Choose **Finder** under **Gene source** to open **Gene Set Finder** automatically. Select **Expression**.",
           "Check the active sample count and **Reference cohort**. If the cohorts differ, use **Reference filters** to narrow the reference samples.",
-          "Under **Candidate genes**, choose **All measured** or select **Custom list** to paste or upload candidates.",
+          "Under **Candidate genes**, choose **All measured** or select **Custom list** to paste or upload up to 3,000 distinct names. The active cohort's filtered sample count sets the maximum **Top genes (K)** and the transfer limit.",
           "For George-SCLC, choose **SVD**. Set **Components** to 1 and **Top genes (K)** to 2,000."
         ],
         "note": "With **Preserve samples**, component methods use genes measured in every reference sample. If too few qualify, try **Standard Deviation** or **Median Absolute Deviation** to use available measurements per gene.",
@@ -217,7 +217,7 @@
           "The x-axis shows the median in A minus the median in B. Higher points have smaller adjusted p-values. Compare **Sent** and **Excluded** genes using the legend.",
           "Choose **ANXA1** under **Reference gene** to compare the two distributions beside the scatter plot."
         ],
-        "note": "Finder can transfer up to 3,000 genes. Changing the reference gene updates the illustration and leaves the transferred list intact.",
+        "note": "All three modes transfer genes in rank order up to the sidebar gene limit, including **Use all significant**. The full ranking remains available. Changing the reference gene updates the illustration and leaves the transferred list intact.",
         "image": "clinical-result",
         "caption": "In the George-SCLC reference, the plot compares 62 NE samples with 19 non-NE samples. ANXA1 has a lower median in the NE group.",
         "keywords": "reference gene clinical scatter violin volcano ANXA1 U test BH median difference A B adjusted p alpha BH BY Holm Bonferroni significant genes transfer direction testing scope"
@@ -262,7 +262,7 @@
           "Read the expression scale beside the heatmap and compare gene rows across sample columns.",
           "Check **Number at risk** below the curves. Open **Survival summary** for group sizes, median survival and pairwise comparisons. Tables are calculated when you open the panel or export the results. With at least 20 eligible groups, enable pairwise tests in Clustering first."
         ],
-        "note": "The heatmap needs 2–19 sample clusters and 1–19 gene groups. In TCGA **PanCancer**, click **Heatmap and Survival Plot** in the sidebar.",
+        "note": "The heatmap appears automatically with 2–19 sample clusters and 1–19 gene groups, including in TCGA **PanCancer**. The survival plot appears when at least two groups have eligible samples.",
         "image": "heatmap",
         "caption": "The same five sample groups appear above the heatmap and beside the survival curves.",
         "keywords": "heatmap Kaplan Meier KM survival number at risk Kaplan-Meier survival info pairwise annotations missing plots"
@@ -789,7 +789,7 @@
           "For NMF consensus, use **Download PDF**. Above 2,000 samples the preview is static. Above 2,048 samples, the preview averages blocks. Download the full-resolution image and sample order for individual cells.",
           "Open **Export results** in the sidebar. Keep **Standard** for combined tables in folders. Choose the available analysis sections and optionally **Include expression matrix** for the values used by the heatmap.",
           "Choose a package name and click **Download Results**. In the ZIP, **files.csv** describes each file and gives the publication DOI. Check **clustering/clustering_settings.csv** for applied parameters and failures.",
-          "Use **clustering/samples.csv** for labels, annotations and survival eligibility. With at least two eligible groups, survival tables are available even before drawing a PanCancer heatmap. **analysis_settings.csv** collects available processing counts, Finder, association and enrichment details."
+          "Use **clustering/samples.csv** for labels, annotations and survival eligibility. Survival tables are available with at least two eligible groups. **analysis_settings.csv** collects available processing counts, Finder, association and enrichment details."
         ],
         "note": "Save figures separately. An Ontology figure shows the current page, while its terms CSV includes all tested rows.",
         "image": "download",

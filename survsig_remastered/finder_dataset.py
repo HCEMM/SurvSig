@@ -9,7 +9,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from .cohort import CohortData
 from .finder_core import SD as _STD
-from .gene_input import MAX_GENES
+from .large_data import gene_limit
 
 _METHODS = ("PCA", "ICA", "FA", "SVD", _STD, "NMF")
 _METHOD_PREFERENCE = "dataset_finder_method_preference"
@@ -198,7 +198,7 @@ def render_dataset_finder(
         return None
 
     method, components, percentile, requested, ranking = _COHORT_DEFAULTS[source.cohort]
-    count = min(len(genes), MAX_GENES)
+    count = min(len(genes), gene_limit(target_expression.shape[1]))
     if requested > count:
         requested = max(1, count // 2)
     multiple_genes = len(genes) > 1

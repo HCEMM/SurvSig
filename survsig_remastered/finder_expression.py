@@ -20,7 +20,7 @@ from .finder_dataset import (
     _variance_threshold,
     _variation,
 )
-from .gene_input import MAX_GENES
+from .large_data import MAX_GENES
 
 
 def _counts(source, cache, key):

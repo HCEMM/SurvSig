@@ -21,7 +21,7 @@ from .finder_stats import (
     clinical_groups,
     clinical_result,
 )
-from .gene_input import MAX_GENES
+from .large_data import gene_limit
 
 if TYPE_CHECKING:
     from streamlit.delta_generator import DeltaGenerator
@@ -146,6 +146,7 @@ def render_clinical_finder(
     st.session_state["_finder_clinical_method"] = method
 
     expression = source.expression.T
+    max_genes = gene_limit(target_expression.shape[1])
     count, top, correction, alpha = None, None, "fdr_bh", 0.05
     balance = settings.toggle("Balance the dataset", key="clinical_balance")
     advanced = settings.form("clinical_finder_settings", border=False, enter_to_submit=False)
@@ -169,12 +170,12 @@ def render_clinical_finder(
 
     balance_options = _balance_options(expression, advanced) if balance else {}
     if method != "Kruskal Wallis":
-        maximum = min(MAX_GENES, expression.shape[1], balance_options.get("keep_genes") or MAX_GENES)
+        maximum = min(max_genes, expression.shape[1], balance_options.get("keep_genes") or max_genes)
         minimum = min(5, maximum)
         default = 1000 if expression.shape[1] >= 2500 else maximum // 2
         count = advanced.number_input(
             "Number of genes", min_value=minimum, max_value=maximum,
-            value=max(minimum, default), key="n_genes_nir",
+            value=min(maximum, max(minimum, default)), key="n_genes_nir",
         )
     advanced.form_submit_button("Apply Finder Settings")
 
@@ -183,13 +184,13 @@ def render_clinical_finder(
         top=top, count=count, correction=correction, alpha=alpha, balance=balance, **balance_options,
     )
     try:
-        result = clinical_result(source, options, FinderCache(), None)
+        result = clinical_result(source, options, FinderCache(), None, max_genes=max_genes)
     except ValueError as error:
         settings.warning(f"Clinical gene selection could not run. {error}")
         return None
     genes = result.genes
     if options.method == KRUSKAL:
-        maximum = min(result.details["Significant in direction"], MAX_GENES)
+        maximum = min(result.details["Significant in direction"], max_genes)
         if not maximum:
             settings.info("No genes met the adjusted p-value threshold.")
             return None

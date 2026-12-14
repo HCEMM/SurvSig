@@ -11,7 +11,7 @@ import pandas as pd
 from . import selection
 from .cohort import CohortData, subtype_options, subtype_samples
 from .gene_subset import expression_values
-from .large_data import check_saved_count
+from .large_data import check_gene_count, check_saved_count
 from .lung import LUNG_COHORTS
 from .session_file import _canonical
 
@@ -23,6 +23,12 @@ class Preview:
     samples: int
     measured: int
     matches: bool
+
+
+def check_selection_size(sample_count: int, gene_count: int) -> None:
+    """Use the current global filters, before missing values or clustering remove rows."""
+    check_saved_count(sample_count)
+    check_gene_count(sample_count, gene_count)
 
 
 def _fingerprint(data: CohortData, samples, genes, clusters=None, expected_hash=None):
@@ -92,6 +98,7 @@ def _fingerprint(data: CohortData, samples, genes, clusters=None, expected_hash=
 
 def capture_cohort(data, filters, requested, genes):
     """Freeze launch settings only. The contents are checked when the file is downloaded."""
+    check_selection_size(len(data.expression.columns), len(genes))
     tcga = data.cohort == "TCGA"
     digest, _ = _fingerprint(data, data.expression.columns, genes)
     return {
@@ -167,10 +174,10 @@ def preview(document, root: Path) -> Preview:
     samples = subtype_samples(data, saved["subtypes"], mode=saved["combine_fields"])
     if not len(samples):
         raise ValueError("The saved filters no longer match any samples.")
-    check_saved_count(len(samples))
+    genes = document["selection"]["genes"]
+    check_selection_size(len(samples), len(genes))
     if name == "TCGA" and not data.expression.shape[0]:
         data = selection.admitted_tcga(root, data, tumors, samples, preview=True)
-    genes = document["selection"]["genes"]
     present = data.expression.index[data.expression.index.isin(genes)].tolist()
     if not present:
         raise ValueError("The saved genes are unavailable in this cohort.")

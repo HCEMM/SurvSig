@@ -30,7 +30,7 @@ export OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 NUMBA_NUM_THREADS=4
 python -B scripts/benchmark_large_data.py
 ```
 
-The script expects the same cohort version and selected sample count. It measures the current build only. Hardware, cache state and concurrent sessions affect timings.
+Add `--all-samples` to test all 10,205 samples with 734 genes split across five groups. The script expects the same cohort version and selected sample count. It measures the current build only. Hardware, cache state and concurrent sessions affect timings.
 
 ## Comparing automatic cutoffs
 

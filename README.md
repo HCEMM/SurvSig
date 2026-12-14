@@ -42,7 +42,9 @@ To use your own genes, choose **My list** and paste symbols or upload a TXT, CSV
 | 🧩 **Gene Set Finder** | Rank candidate genes by expression patterns or clinical groups. |
 | 📖 **Help** | Search the illustrated guide for workflows, methods and troubleshooting. |
 
-Find the study reference beside the dataset selector. For TCGA, choose one cancer type or combine selected types in **PanCancer**. Classic KEGG Pathways requires a separate local reference. KEGG Mapper is also available.
+Find the study reference beside the dataset selector. Classic KEGG Pathways requires a separate local reference. KEGG Mapper is also available.
+
+**TCGA PanCancer** opens with no tumor types selected. Choose individual types or use **Select all tumor types** to include all 10,205 samples. The full cohort supports up to 734 genes. The sidebar updates the [gene limit](docs/local-setup.md#sample-and-gene-limits) as you filter samples. Clustering draws the heatmap and survival plot automatically when the selected groups support them.
 
 ## 💻 Run locally
 

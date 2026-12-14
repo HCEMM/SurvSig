@@ -191,6 +191,30 @@ def _input_app():
     st.session_state.exports = {k: v.table for k, v in exports.items()}
 
 
+@pytest.mark.parametrize("mode", ["typed", "uploaded"])
+def test_matrix_limit_after_alias_resolution_rechecked_on_cached_inputs(monkeypatch, mode):
+    from survsig_remastered import large_data
+
+    monkeypatch.setattr(large_data, "MAX_MATRIX_VALUES", 18)
+    app = AppTest.from_function(_input_app, default_timeout=10).run()
+    if mode == "typed":
+        app.text_area(key="gl_maker_feature").set_value("TP53 P53 RB1").run()
+    else:
+        app.file_uploader(key="gene_uploader").upload(
+            "genes.csv", b"Gene\nTP53\nP53\nRB1\n", "text/csv"
+        ).run()
+    assert not app.exception and not app.error
+    assert set(app.session_state.applied) == {"TP53", "RB1"}
+    monkeypatch.setattr(large_data, "MAX_MATRIX_VALUES", 17)
+    app.run()
+    assert not app.exception and app.session_state.applied == []
+    assert "9 selected samples × 2 genes" in app.error[0].value
+    monkeypatch.setattr(large_data, "MAX_MATRIX_VALUES", 18)
+    app.run()
+    assert not app.exception and not app.error
+    assert set(app.session_state.applied) == {"TP53", "RB1"}
+
+
 def test_input_survives_hidden_tabs_demo_and_candidate_changes():
     app = AppTest.from_function(_input_app, default_timeout=10).run()
     app.text_area(key="gl_maker_feature").set_value("RB1").run()

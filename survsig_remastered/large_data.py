@@ -1,8 +1,10 @@
-"""Deployment-wide sample admission and independent display budgets."""
+"""Sample admission, selected matrix size and independent display budgets."""
 import os
 
-DEFAULT_SAMPLE_LIMIT = 5_000
+DEFAULT_SAMPLE_LIMIT = 10_205
 LIMIT_ENV = "SURVSIG_MAX_SAMPLES"
+MAX_GENES = 3_000
+MAX_MATRIX_VALUES = 7_500_000
 
 INTERACTIVE_POINT_LIMIT = 1_000_000
 SVG_POINT_LIMIT = 2_000
@@ -24,6 +26,28 @@ def sample_limit() -> int:
 def over_limit(count: int) -> bool:
     limit = sample_limit()
     return 0 < limit < count
+
+
+def gene_limit(sample_count: int) -> int:
+    """Budget the selected genes against all filtered samples, before endpoint exclusions."""
+    if sample_count < 0:
+        raise ValueError("Sample count cannot be negative.")
+    return min(MAX_GENES, MAX_MATRIX_VALUES // sample_count) if sample_count else MAX_GENES
+
+
+def gene_limit_message(sample_count: int, gene_count: int) -> str:
+    maximum = gene_limit(sample_count)
+    return (
+        f"{sample_count:,} selected samples × {gene_count:,} genes = {sample_count * gene_count:,} values. "
+        f"Choose at most {maximum:,} genes for these samples. "
+        f"Each selection allows up to {MAX_GENES:,} genes and {MAX_MATRIX_VALUES:,} values. "
+        "No samples or genes were removed automatically."
+    )
+
+
+def check_gene_count(sample_count: int, gene_count: int) -> None:
+    if gene_count > gene_limit(sample_count):
+        raise ValueError(gene_limit_message(sample_count, gene_count))
 
 
 def check_saved_count(count: int) -> None:

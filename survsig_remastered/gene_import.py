@@ -14,8 +14,8 @@ import pandas as pd
 import streamlit as st
 
 from .cache_policy import ML_CACHE_TTL_SECONDS
+from .large_data import MAX_GENES
 
-MAX_GENES = 3000
 MAX_GENE_ENTRIES = 100_000  # The audit keeps each occurrence, including duplicates.
 MAX_GENE_UPLOAD_MB = 10
 MAX_GENE_UPLOAD_BYTES = MAX_GENE_UPLOAD_MB * 1_000_000

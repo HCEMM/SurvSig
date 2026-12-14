@@ -15,7 +15,8 @@ def main() -> int:
         help="Python interpreter with the Remastered requirements installed",
     )
     parser.add_argument("--port", type=int, default=8501, help="Local port")
-    parser.add_argument("--max-samples", type=int, help="Maximum selected samples (default 5000, 0 removes the cap)")
+    parser.add_argument("--max-samples", type=int,
+                        help="Maximum selected samples (default 10205, 0 removes only the sample cap)")
     args = parser.parse_args()
     python = args.python.expanduser().absolute()
     if not python.is_file():

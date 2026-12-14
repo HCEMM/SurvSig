@@ -85,6 +85,52 @@ def test_explicit_run_and_hidden_reuse(tmp_path, monkeypatch):
     assert app.session_state.returned is None and not app.session_state.exported
 
 
+def test_finder_limits_follow_active_samples_across_reference_and_mode_changes(tmp_path, monkeypatch, symbol_dictionary):
+    from dataclasses import replace
+    from survsig_remastered import gene_set_finder
+
+    reference = replace(cohort(), expression=pd.DataFrame(
+        np.arange(3000 * 12.).reshape(3000, 12), index=[f"G{i}" for i in range(3000)],
+    ))
+    monkeypatch.setattr(gene_set_finder, "cached_cohort", lambda *args: reference)
+    app = panel(tmp_path)
+    x = pd.DataFrame(np.ones((4, 10000)), index=reference.expression.index[:4])
+    active = replace(cohort(), cohort="TCGA", expression=x, annotations=pd.DataFrame(index=x.columns),
+                     subtype_fields=())
+    app.session_state.source = active.for_samples(x.columns[:5000])
+    app.session_state["finder_reference:TCGA"] = "George-SCLC"
+    app.run()
+    assert app.number_input(key="gf:expr:count").max == 1500
+    app.number_input(key="gf:expr:count").set_value(1499).run()
+    app.session_state.source = active
+    app.run()
+    count = app.number_input(key="gf:expr:count")
+    assert count.max == 750 and count.value <= 750
+    app.session_state["gf_mode"] = "Clinical groups"
+    app.run()
+    assert app.number_input(key="gf:clin:count").max == 750
+    app.selectbox(key="gf:clin:method").select(core.MANN).run()
+    app.selectbox(key="gf:clin:transfer").select("Choose K").run()
+    assert app.number_input(key="gf:clin:k").max == 750
+    app.selectbox(key="gf_candidates").select("Custom list").run()
+    app.text_area(key="finder_pasted").set_value(" ".join(reference.expression.index[:751])).run()
+    assert not app.exception and any("750" in item.value for item in app.error)
+    assert app.session_state.returned is None and not app.session_state.exported
+
+
+def test_cached_finder_cannot_hand_off_over_limit_genes(tmp_path, monkeypatch):
+    from survsig_remastered import gene_set_finder
+
+    app = panel(tmp_path)
+    app.selectbox(key="gf:expr:method").select(core.SD).run()
+    app.button(key="gf_apply").click().run()
+    assert len(app.session_state.returned) == 2
+    monkeypatch.setattr(gene_set_finder, "gene_limit", lambda samples: 1)
+    app.toggle(key="opened").set_value(False).run()
+    assert not app.exception and any("current limit" in item.value for item in app.warning)
+    assert app.session_state.returned is None and not app.session_state.exported
+
+
 def test_oversize_report_retains_only_current_list_and_settings(tmp_path, monkeypatch):
     app = panel(tmp_path)
     app.button(key="gf_apply").click().run()

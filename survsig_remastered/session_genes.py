@@ -14,6 +14,7 @@ from .gene_input import (
 )
 from .gene_mapping import _COLUMNS, MappingResult
 from .gene_subset import clear_gene_subset
+from .large_data import check_gene_count
 from .results_export import CsvResult
 
 _STATE = "_restored_genes"
@@ -179,14 +180,15 @@ def _release(*, edit=False):
 def restored_selection(data, paths, exports, *, visible: bool) -> GeneSelection | None:
     """Match saved symbols literally, reusing the normal session-owned expression slice."""
     payload, mapping = st.session_state[_STATE]
-    if len(payload["genes"]) > MAX_GENES or len(payload.get("mapping", [])) > MAX_GENES:
-        st.sidebar.warning(f"The restored gene list exceeds the current limit of {MAX_GENES:,}. "
-                           "Edit the list or clear it to continue.")
+    total = len(payload["genes"])
+    try:
+        check_gene_count(len(data.expression.columns), total)
+    except ValueError as error:
+        st.sidebar.warning(f"{error} Edit the restored list or change the filters to continue.")
         _restored_actions()
         return None
     selection = selection_from_mapping(data.expression, mapping, paths, exports, cache_token=data.cache_token)
     count = len(selection.selected) if selection.selected is not None else 0
-    total = len(payload["genes"])
     if "finder" in payload:
         # Statistics uses this provenance to flag tests of a Finder outcome as exploratory.
         info = {**payload["finder"], "Restored list": True, "Transferred": count}

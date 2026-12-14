@@ -58,10 +58,9 @@ def _seed(panel, prefix):
     return _integer(panel, "Random state", prefix + "seed", 42, 1, 2**32 - 1)
 
 
-def expression_controls(source, cache, source_key, *, legacy, cross_cohort):
+def expression_controls(source, cache, source_key, *, legacy, cross_cohort, max_genes):
     from .finder_dataset import _COHORT_DEFAULTS, _RANKING_METHODS
     from .finder_expression import expression_axes, variation_axes
-    from .gene_input import MAX_GENES
 
     default, components, percentile, requested, ranking = _COHORT_DEFAULTS[source.cohort]
     primary = st.grid(3, min_column_width=190)
@@ -78,8 +77,8 @@ def expression_controls(source, cache, source_key, *, legacy, cross_cohort):
         st.info("Component methods need two complete genes and two samples. Try Standard Deviation or MAD."
                 if not variation else "At least two measurements for one gene are needed.")
         return None
-    limit = min(len(genes), MAX_GENES)
-    requested = requested if requested <= limit else max(1, limit // 2)
+    limit = min(len(genes), max_genes)
+    requested = requested if requested <= len(genes) else max(1, len(genes) // 2)
     if not variation:
         maximum = min(len(genes), len(samples), 50)
         components = _integer(primary.cell(), "Components", EXPR + "components", components, 1, maximum)
@@ -131,9 +130,8 @@ def _balance(advanced, n, genes):
             "representative": representative, "distance": distance, "keep_genes": keep}
 
 
-def clinical_controls(source, *, legacy):
+def clinical_controls(source, *, legacy, max_genes):
     from .finder_stats import clinical_default, clinical_fields
-    from .gene_input import MAX_GENES
 
     fields = clinical_fields(source)
     if not fields or source.expression.empty:
@@ -198,16 +196,17 @@ def clinical_controls(source, *, legacy):
                             CLIN + "direction") if len(groups) == 2 else "Both"
         mode = _choice(advanced, "Significant genes to transfer",
                        ("Automatic", "Choose K", "Use all significant"), CLIN + "transfer",
-                       help=f"Automatic keeps roughly half of the hits. Transfer limit: {MAX_GENES:,} genes.")
-        count = MAX_GENES if mode == "Use all significant" else None
+                       help=f"Automatic keeps roughly half of the hits. All modes transfer up to {max_genes:,} "
+                            "genes in rank order. The full ranking remains available.")
+        count = max_genes if mode == "Use all significant" else None
         if mode == "Choose K":
-            count = _integer(advanced, "Significant genes (K)", CLIN + "k", 100, 1, min(MAX_GENES, available))
+            count = _integer(advanced, "Significant genes (K)", CLIN + "k", 100, 1, min(max_genes, available))
         opts.update(count=count, correction=correction, alpha=alpha, direction=direction, top=top)
         available = top or available
     balancing = _balance(advanced, n, available)
     opts.update(balancing)
     if not rank_test:
-        maximum = min(MAX_GENES, available, balancing.get("keep_genes") or MAX_GENES)
+        maximum = min(max_genes, available, balancing.get("keep_genes") or max_genes)
         opts["count"] = _integer(primary.cell(), "Top genes (K)", CLIN + "count",
                                  1000 if available >= 2500 else maximum // 2, min(5, maximum), maximum)
         advanced.caption("Stratified split · at least 20% held out. Model evaluation requires every group in the holdout.")

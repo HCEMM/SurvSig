@@ -44,5 +44,9 @@ def test_tcga_has_separate_project_data_and_endpoint_references(monkeypatch):
     app.selectbox(key="active_collection").select("TCGA").run()
     assert not app.exception
     assert refs.ABBREVIATIONS in app.selectbox(key="tcga_tumor_type").help
+    assert app.multiselect(key="tcga_loaded_types:PanCancer").value == []
+    assert not any(widget.key == "tcga_endpoint" for widget in app.selectbox)
+    app.multiselect(key="tcga_loaded_types:PanCancer").select("LUAD").run()
+    assert not app.exception
     assert refs.CDR.url in app.selectbox(key="tcga_endpoint").help
     assert all(url in app.sidebar.caption[0].value for url in (refs.STUDIES["TCGA"].url, refs.GDC, refs.CDR.url))

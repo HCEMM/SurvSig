@@ -21,7 +21,7 @@ sys.path.insert(0, str(PROJECT))
 SUBTYPES = ("BRCA", "UCEC", "HNSC", "LGG", "LUAD", "THCA", "SKCM", "COAD", "BLCA")
 
 
-def make_upload(root, expression):
+def make_upload(root, expression, count):
     from survsig_remastered.gene_mapping import _read_gene_dictionary
 
     path = (root / "source_data/approved_symbols_sep.txt").resolve()
@@ -30,23 +30,24 @@ def make_upload(root, expression):
     population = [name for name in expression.index if name in approved]
     candidates = np.random.default_rng(42).choice(population, 1350, replace=False)
     span = np.ptp(expression.loc[candidates].to_numpy(), axis=1)
-    genes = candidates[np.isfinite(span) & (span > 0)][:1200]
-    assert len(genes) == 1200
-    return pd.DataFrame({"Gene": genes, "Group": np.repeat(["G1", "G2", "G3", "G4", "G5"], 240)}
+    genes = candidates[np.isfinite(span) & (span > 0)][:count]
+    assert len(genes) == count
+    sizes = np.diff(np.linspace(0, count, 6, dtype=int))
+    return pd.DataFrame({"Gene": genes, "Group": np.repeat(["G1", "G2", "G3", "G4", "G5"], sizes)}
                         ).to_csv(index=False).encode()
 
 
-def benchmark(unlimited):
+def benchmark(all_samples):
+    from survsig_remastered.large_data import gene_limit
     from survsig_remastered.selection import available_tcga_types, cached_cohort
 
     default = PROJECT / "assets" if (PROJECT / "assets").is_dir() else Path.home() / "SurvSig"
     root = Path(os.environ.get("SURVSIG_LEGACY_ROOT", default)).expanduser().resolve()
-    report = {"all_samples": unlimited, "steps": {}}
+    report = {"all_samples": all_samples, "steps": {}}
     app = AppTest.from_file(str(PROJECT / "app.py"), default_timeout=300)
     state = app.session_state
     state["_landing_animation_shown"] = True
     state["active_collection"] = "TCGA"
-    state["tcga_tumor_type"] = "PanCancer"
     state["gene_source"] = "My list"
     state["main_analysis_tabs"] = "Genes Handling"
 
@@ -66,29 +67,34 @@ def benchmark(unlimited):
             for layer in json.loads(chart.proto.spec)["data"] if layer["type"] == "scattergl"
         ]
 
+    visit("empty")
+    assert app.selectbox(key="tcga_tumor_type").value == "PanCancer"
+    assert app.multiselect(key="tcga_loaded_types:PanCancer").value == []
+    app.button(key="tcga_select_all").click()
     visit("limit")
     assert any("Analysis is paused" in item.value for item in app.warning)
-    if unlimited:
-        os.environ["SURVSIG_MAX_SAMPLES"] = "0"
+    if all_samples:
+        os.environ.pop("SURVSIG_MAX_SAMPLES")
     else:
         cancer = next(field for field in app.multiselect if field.label == "Cancer Type")
         for subtype in SUBTYPES:
             cancer.select(subtype)
     visit("selection")
     assert not app.warning
-    if unlimited:
+    if all_samples:
         matrix = cached_cohort(root, "TCGA", "OS", False, available_tcga_types(root)).expression
     else:
         matrix = state["_filtered_active"][2]
     n = matrix.shape[1]
-    assert n > 5000 if unlimited else n == 5000
-    content = make_upload(root, matrix)
+    assert n == (10205 if all_samples else 5000)
+    count = min(1200, gene_limit(n))
+    content = make_upload(root, matrix, count)
     del matrix
-    report.update(samples=n, genes=1200, groups=5, upload_sha256=sha256(content).hexdigest())
+    report.update(samples=n, genes=count, groups=5, upload_sha256=sha256(content).hexdigest())
     app.file_uploader(key="gene_uploader").upload("example.csv", content, "text/csv")
     visit("upload")
     app.toggle(key="remastered_uploaded_clusters").set_value(True)
-    assert any("1,200 genes" in text and "5 gene groups" in text for text in visit("groups"))
+    assert any(f"{count:,} genes" in text and "5 gene groups" in text for text in visit("groups"))
     for tab in ("ssGSEA", "Single Gene"):
         state["main_analysis_tabs"] = tab
         visit(tab)
@@ -108,7 +114,7 @@ def benchmark(unlimited):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--all-samples", action="store_true", help="Opt out of the cap in this benchmark process")
+    parser.add_argument("--all-samples", action="store_true", help="Use the full PanCancer cohort and default limits")
     args = parser.parse_args()
     with TemporaryDirectory() as work, chdir(PROJECT), patch.dict(
         os.environ, SURVSIG_WORK_DIR=work, SURVSIG_MAX_SAMPLES="5000"

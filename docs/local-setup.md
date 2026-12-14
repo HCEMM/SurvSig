@@ -91,3 +91,18 @@ python run_local.py
 ```
 
 Open [127.0.0.1:8501](http://127.0.0.1:8501/) in your browser. To use a different local port, run `python run_local.py --port 8502`. To verify the demo, select **George-SCLC**, leave the default sample filters in place and click **Start NE50 demo**. For the published example, Clustering shows 81 samples and 50 genes.
+
+### Sample and gene limits
+
+Choose your samples first. The sidebar counts every sample remaining after global filters, including samples without survival data. The default limit is 10,205 samples. The selected expression matrix can contain up to 7,500,000 values and 3,000 distinct genes. Multiple names that map to the same gene share one row.
+
+| Selected samples | Maximum genes |
+| ---: | ---: |
+| 2,500 or fewer | 3,000 |
+| 5,000 | 1,500 |
+| 10,000 | 750 |
+| 10,205 | 734 |
+
+You can supply up to 3,000 distinct names across uploaded and typed input. If the mapped list exceeds the current limit, shorten it or adjust the sample filters. SurvSig keeps your input while you make changes. The same matrix limit applies to Finder transfers and restored sessions.
+
+To set a different sample limit, use `SURVSIG_MAX_SAMPLES` or the local launcher's `--max-samples` option. The command-line option takes precedence. A value of `0` removes only the sample limit.

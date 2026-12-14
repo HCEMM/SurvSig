@@ -95,6 +95,8 @@ def test_changed_data_disables_saved_labels_even_if_names_match(cohort, attr, tm
 
 
 def test_portable_data_identity_and_changed_loaded_tumors(cohort, monkeypatch, tmp_path):
+    from streamlit.testing.v1 import AppTest
+
     from survsig_remastered import tcga
 
     data = replace(cohort, cohort="TCGA")
@@ -109,6 +111,16 @@ def test_portable_data_identity_and_changed_loaded_tumors(cohort, monkeypatch, t
     assert session_data.preview(doc, tmp_path).matches
     widgets = session_data.cohort_widgets(saved)
     assert widgets["tcga_endpoint"] == "PFI" and widgets["tcga_loaded_types:PanCancer"] == ["A", "C"]
+    app = AppTest.from_string("""
+from survsig_remastered.selection import render_tumor_types
+render_tumor_types(("A", "B", "C"))
+""")
+    for key, value in widgets.items():
+        app.session_state[key] = value
+    app.run()
+    assert not app.exception
+    assert app.sidebar.selectbox[0].value == "PanCancer"
+    assert app.sidebar.multiselect[0].value == ["A", "C"]
     monkeypatch.setattr(selection, "available_tcga_types", lambda _: ("A", "B"))
     with pytest.raises(ValueError, match="tumor types"):
         session_data.preview(doc, tmp_path)
@@ -182,6 +194,43 @@ def test_saved_session_uses_actual_selection_limit_before_clustering_exclusions(
         session_data.preview(doc, tmp_path)
     monkeypatch.setenv("SURVSIG_MAX_SAMPLES", "10")
     assert session_data.preview(doc, tmp_path).matches
+
+
+def test_pancancer_session_checks_filtered_matrix_before_loading_expression(cohort, monkeypatch, tmp_path):
+    from survsig_remastered import tcga
+
+    samples = pd.Index([f"S{i}" for i in range(5001)])
+    data = CohortData(
+        "TCGA", pd.DataFrame(columns=samples),
+        pd.DataFrame({"Subtype": ["A"] * 5000 + ["B"]}, index=samples),
+        pd.DataFrame({"Time": [4], "Status": [1]}, index=samples[:1]), "OS", ("Subtype",),
+    )
+    saved, _, _ = _payload(cohort)
+    saved.update(collection="TCGA", dataset="TCGA", cancer_type="PanCancer", tumor_types=["A", "B"])
+    symbols = [f"G{i}" for i in range(1500)]
+    selected = {"source": "manual", "genes": symbols, "groups": {},
+                "mapping": [[i, "Manual", i + 1, g, ""] for i, g in enumerate(symbols)]}
+    selected["mapping"].append([0, "Manual", 1501, "G0_ALIAS", ""])
+    document = session_file.decode(_upload(session_file.encode(saved, selected, None)))
+    monkeypatch.setattr(selection, "available_tcga_types", lambda _: ("A", "B"))
+    monkeypatch.setattr(selection, "tcga_for_filters", lambda *args: data)
+    monkeypatch.setattr(tcga, "tcga_available_endpoints", lambda d: ("OS",))
+    monkeypatch.setattr(tcga, "tcga_with_endpoint", lambda d, ep: d)
+    calls = []
+
+    def admit(root, cohort, tumors, ids, *, preview):
+        calls.append((len(ids), preview))
+        values = np.broadcast_to(1., (len(symbols), len(ids)))
+        return replace(cohort.for_samples(ids), expression=pd.DataFrame(values, index=symbols, columns=ids))
+
+    monkeypatch.setattr(selection, "admitted_tcga", admit)
+    monkeypatch.setattr(session_data, "_fingerprint", lambda *args: ("changed", 1500))
+    with pytest.raises(ValueError, match="1,499"):
+        session_data.preview(document, tmp_path)
+    assert not calls
+    document["cohort"]["subtypes"] = {"Subtype": ["A"]}
+    assert session_data.preview(document, tmp_path).samples == 5000
+    assert calls == [(5000, True)]
 
 
 def test_session_limits_user_and_finder_gene_lists():

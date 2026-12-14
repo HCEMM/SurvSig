@@ -20,11 +20,11 @@ def _heatmap_app(tmp_path, *, shared_colors=False):
         st.toggle("Unrelated", key="unrelated")
         st.toggle("Fail render", key="fail_render")
         st.toggle("Stage available", key="stage_present")
-        st.toggle("PanCancer mode", key="manual_draw")
+        st.toggle("PanCancer mode", key="pancancer")
         st.toggle("Change expression", key="changed_expression")
         st.toggle("Invalid groups", key="invalid_groups")
         st.session_state["tcga_tumor_type"] = (
-            "PanCancer" if st.session_state.manual_draw else "CHOL"
+            "PanCancer" if st.session_state.pancancer else "CHOL"
         )
         labels = ["0", "0", "0"] if st.session_state.invalid_groups else ["0", "1", "2"]
         samples = pd.Series(labels, index=["1", "2", "3"])
@@ -50,6 +50,7 @@ def _heatmap_app(tmp_path, *, shared_colors=False):
         def fake_heatmap(inputs, *, png_path, appearance, order_revision, name, **options):
             st.session_state["render_calls"] = st.session_state.get("render_calls", 0) + 1
             st.session_state["render_appearance"] = appearance
+            st.session_state["render_percentiles"] = options["percentiles"]
             st.session_state["render_expression_colors"] = options["colors"]
             st.session_state["order_revision"] = order_revision
             if st.session_state.fail_render:
@@ -92,7 +93,8 @@ def _heatmap_app(tmp_path, *, shared_colors=False):
         ):
             tables, download_pdf, download_survival_pdf = heatmap_settings.show_expression_heatmap(
                 matrix=matrix, samples=samples, genes=genes, annotations=annotations,
-                survival=survival, user_id="test-user", cohort="TCGA", cancer_type="CHOL",
+                survival=survival, user_id="test-user", cohort="TCGA",
+                cancer_type=st.session_state.tcga_tumor_type,
                 output_files=tuple(str(root / name) for name in (
                     "heatmap.png", "heatmap.pdf", "survival.png", "survival.pdf"
                 )),
@@ -143,19 +145,22 @@ def test_expression_presets_fill_editable_colors_and_update_preview(tmp_path):
     assert app.selectbox(key=preset).value == original
 
 
-def test_pancancer_expression_preset_keeps_explicit_draw(tmp_path):
+def test_pancancer_expression_preset_and_percentiles_redraw_automatically(tmp_path):
     app = _heatmap_app(tmp_path)
-    app.session_state["manual_draw"] = True
+    app.session_state["pancancer"] = True
     app.run()
-    app.button(key="hm_drawer").click().run()
     png = tmp_path / "heatmap.png"
-    app.selectbox(key="heatmap_expression_palette").select("fjord").run()
-    assert not png.exists()
-    assert app.session_state.download_pdf is None
     assert app.session_state.render_calls == 1
-    app.button(key="hm_drawer").click().run()
+    assert app.session_state.render_percentiles == (1, 50, 99)
+    app.selectbox(key="heatmap_expression_palette").select("fjord").run()
     assert png.is_file()
+    assert callable(app.session_state.download_pdf)
+    assert app.session_state.render_calls == 2
     assert app.session_state.render_expression_colors == ("#394150", "#959DAA", "#F2F2EE", "#77C0B7", "#00776E")
+    app.slider(key="perc_setting").set_value((5, 95)).run()
+    assert app.session_state.render_percentiles == (5, 50, 95)
+    assert app.session_state.render_calls == 3
+    assert app.session_state.survival_calls == 1
 
 
 def test_auto_heatmap_uses_effective_inputs_and_protects_cluster_colors(tmp_path):
@@ -281,37 +286,30 @@ hm.show_cluster_survival(str(png), str(png.with_suffix(".pdf")), partial(hm.clus
     assert [s.label for s in app.selectbox] == ["p-value position"]
 
 
-def test_pancancer_mode_waits_for_explicit_draw_and_discards_obsolete_plots(tmp_path):
+def test_pancancer_draws_automatically_and_reuses_unchanged_plots(tmp_path):
     app = _heatmap_app(tmp_path)
-    app.session_state["manual_draw"] = True
+    app.session_state["pancancer"] = True
     app.run()
     png = tmp_path / "heatmap.png"
     assert not app.exception
-    assert "render_calls" not in app.session_state
-    assert not png.exists()
-    assert app.session_state.download_pdf is None
-    draw_hint = "Click **Heatmap and Survival Plot** in the sidebar"
-    assert any(draw_hint in notice.value for notice in app.info)
-
-    app.button(key="hm_drawer").click().run()
-    assert app.session_state.render_calls == 1
+    assert not any(button.key == "hm_drawer" for button in app.button)
+    assert not app.info
+    assert app.session_state.render_calls == app.session_state.survival_calls == 1
     assert png.is_file()
+    assert (tmp_path / "survival.png").is_file()
     assert callable(app.session_state.download_pdf)
+    assert callable(app.session_state.download_survival_pdf)
     assert not (tmp_path / "heatmap.pdf").exists()
-    assert not any(draw_hint in notice.value for notice in app.info)
     app.toggle(key="unrelated").set_value(True).run()
-    assert app.session_state.render_calls == 1
+    assert app.session_state.render_calls == app.session_state.survival_calls == 1
     assert png.is_file()
 
     app.toggle(key="dendrogram_sample").set_value(False)
     app.slider(key="heatmap_split_gap").set_value(2.0).run()
-    assert app.session_state.render_calls == 1
-    assert not png.exists()
-    assert app.session_state.download_pdf is None
-    assert any(draw_hint in notice.value for notice in app.info)
-    app.button(key="hm_drawer").click().run()
     assert app.session_state.render_calls == 2
+    assert app.session_state.survival_calls == 1
     assert png.is_file()
+    assert callable(app.session_state.download_pdf)
     assert app.session_state.render_appearance.split_gap_mm == 2.0
 
 
@@ -332,18 +330,15 @@ def test_pdf_callable_uses_the_rendered_snapshot_off_the_script_thread(tmp_path)
 
 def test_shared_palettes_recolor_drawn_pancancer_and_reuse_survival_fits(tmp_path):
     app = _heatmap_app(tmp_path, shared_colors=True)
-    app.session_state["manual_draw"] = True
+    app.session_state["pancancer"] = True
     app.run()
     sample = "heatmap_annotation_color:'Cluster':'0'"
     gene = "heatmap_annotation_color:'Gene Cluster':'G1'"
     app.color_picker(key=sample).set_value("#112233").run()
     assert not app.exception
-    assert "render_calls" not in app.session_state
-    assert app.session_state.download_pdf is None
-
-    app.button(key="hm_drawer").click().run()
     first_pdf = app.session_state.download_pdf
     assert app.session_state.render_calls == app.session_state.survival_calls == 1
+    assert app.session_state.recolor_calls == 1
     assert b"#112233" in first_pdf()
     assert app.session_state.download_survival_pdf() == b"#112233"
     assert app.color_picker(key="scatter_cluster_color:sample:'0'").value.lower() == "#112233"
@@ -353,7 +348,7 @@ def test_shared_palettes_recolor_drawn_pancancer_and_reuse_survival_fits(tmp_pat
     app.button[0].click().run()
     assert not app.exception and not app.error
     assert app.session_state.render_calls == app.session_state.survival_calls == 1
-    assert app.session_state.recolor_calls == 1
+    assert app.session_state.recolor_calls == 2
     assert b"#334455" in (tmp_path / "heatmap.png").read_bytes()
     assert b"#ABCDEF" in app.session_state.download_pdf()
     assert b"#112233" in first_pdf()
@@ -364,8 +359,6 @@ def test_shared_palettes_recolor_drawn_pancancer_and_reuse_survival_fits(tmp_pat
     app.color_picker(key=gene).set_value("#345678").run()
     app.toggle(key="heatmap_sample_cluster_track").set_value(False)
     app.slider(key="heatmap_gene_split_gap").set_value(2.5).run()
-    assert app.session_state.render_calls == 1 and app.session_state.download_pdf is None
-    app.button(key="hm_drawer").click().run()
     assert not app.exception and not app.error
     assert app.session_state.render_calls == 2
     assert not app.session_state.render_appearance.sample_cluster_track
@@ -373,9 +366,11 @@ def test_shared_palettes_recolor_drawn_pancancer_and_reuse_survival_fits(tmp_pat
     assert b"#345678" in app.session_state.download_pdf()
 
     app.toggle(key="changed_expression").set_value(True).run()
-    assert app.session_state.render_calls == 2
-    assert not (tmp_path / "heatmap.png").is_file()
-    assert app.session_state.download_pdf is None
+    assert app.session_state.render_calls == 3
+    assert app.session_state.survival_calls == 1
+    assert (tmp_path / "heatmap.png").is_file()
+    assert app.session_state.download_pdf().startswith(b"Z-Score:-2")
+    assert first_pdf().startswith(b"Z-Score:0")
 
 
 def test_survival_pdf_reuses_preview_plan_and_keeps_its_colors(tmp_path):
@@ -422,7 +417,7 @@ def test_live_session_replaces_pre_style_survival_snapshot_only(tmp_path):
 
 def test_invalid_cluster_groups_explain_the_requirement_instead_of_prompting_for_draw(tmp_path):
     app = _heatmap_app(tmp_path)
-    app.session_state["manual_draw"] = True
+    app.session_state["pancancer"] = True
     app.session_state["invalid_groups"] = True
     app.run()
 

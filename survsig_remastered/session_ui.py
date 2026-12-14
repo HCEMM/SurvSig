@@ -10,7 +10,7 @@ import streamlit as st
 from .cache_policy import ML_CACHE_TTL_SECONDS
 from .cohort_cache import cohort_revision
 from .help_view import TABS_KEY
-from .session_data import capture_cohort, cohort_widgets, preview
+from .session_data import capture_cohort, check_selection_size, cohort_widgets, preview
 from .session_file import MAX_UPLOAD_MB, SESSION_FILE, assignment_versions, decode, encode
 
 _DOWNLOAD = "_session_download"
@@ -57,8 +57,7 @@ def apply_pending(root):
     document = pending.document
     saved = document["cohort"]
     try:
-        from .large_data import check_saved_count
-        check_saved_count(pending.samples)
+        check_selection_size(pending.samples, len(document["selection"]["genes"]))
         if pending.revision is None or cohort_revision(root, saved["dataset"]) != pending.revision:
             latest = preview(document, root)
             if latest != pending:
@@ -155,6 +154,7 @@ def _load(panel, root):
             st.session_state[_PREVIEW] = incoming.file_id, checked, monotonic()
         else:
             checked = cached[1]
+            check_selection_size(checked.samples, len(checked.document["selection"]["genes"]))
     except (ValueError, KeyError, TypeError, OSError, RuntimeError) as error:
         panel.warning(f"Could not load this file. {error}")
         return
@@ -195,7 +195,12 @@ def render_session(root, data=None, selection=None, gene_source=None, filters=No
         from . import cluster_session, session_genes
 
         finder_settings = finder.table if finder else None
-        issue = session_genes.save_issue(selection, finder_settings)
+        try:
+            check_selection_size(len(data.expression.columns), len(selection.selected))
+        except ValueError as error:
+            issue = str(error)
+        else:
+            issue = session_genes.save_issue(selection, finder_settings)
         if not issue:
             # Keep just the already selected slice alive for a deferred download
             # when all filtered samples are represented, including partial rows.

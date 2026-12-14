@@ -33,7 +33,7 @@ from .finder_core import (
     FinderResult,
     fingerprint,
 )
-from .gene_input import MAX_GENES
+from .large_data import MAX_GENES
 
 _DEFAULT_DETAILS = {
     "George-LCNEC": "Molecular_Subtypes",
@@ -425,7 +425,7 @@ def _raw_result(expression, metadata, opts, cache, source_key):
     )
 
 
-def _rank_tests(table, opts, cache, key, details):
+def _rank_tests(table, opts, cache, key, details, *, max_genes=MAX_GENES):
     if opts.correction not in ("fdr_bh", "fdr_by", "bonferroni", "holm"):
         raise ValueError("Unknown multiple testing correction.")
     if opts.alpha not in (0.001, 0.01, 0.05):
@@ -450,19 +450,19 @@ def _rank_tests(table, opts, cache, key, details):
         passing &= table.Difference > 0 if opts.direction == "Higher in A" else table.Difference < 0
         table.loc[significant & ~passing, "Reason"] = "Excluded by median difference direction"
     m = int(passing.sum())
-    k = min(m, MAX_GENES, opts.count if opts.count is not None else max(1, (m - 1) // 2))
+    k = min(m, max_genes, opts.count if opts.count is not None else max(1, (m - 1) // 2))
     details.update({"Tested genes": len(valid), "Significant in direction": m, "K": k})
     return ordered, ordered[passing.loc[ordered]][:k]
 
 
-def _rank_f(table, genes, opts, details):
+def _rank_f(table, genes, opts, details, *, max_genes=MAX_GENES):
     # SelectKBest uses a stable ascending sort and takes the last K indices.
     scores = table.loc[genes, "Score"]
     scores = scores.fillna(-np.inf) if opts.legacy else scores.dropna()
     ordered = scores.sort_values(kind="stable").index[::-1]
     n = len(ordered)
     default = 1000 if n >= 2500 else max(5, n // 2)
-    k = min(MAX_GENES, n, opts.count if opts.count is not None else default)
+    k = min(max_genes, n, opts.count if opts.count is not None else default)
     details["K"] = k
     selected = genes[genes.isin(ordered[:k])]
     table.loc[selected, "Reason"] = ""
@@ -504,6 +504,7 @@ def _ranking_key(base, options):
 
 def clinical_result(
     source: CohortData, options: FinderOptions, cache: FinderCache, source_key: bytes | None,
+    *, max_genes: int = MAX_GENES,
 ) -> FinderResult:
     labels, base = _inputs(source, options, source_key)
     key = _ranking_key(base, options)
@@ -512,9 +513,14 @@ def clinical_result(
     )
     table, details = raw.table, raw.details
     if options.method in (KRUSKAL, MANN):
-        ordered, selected = _rank_tests(table, options, cache, key, details)
+        ordered, selected = _rank_tests(table, options, cache, key, details, max_genes=max_genes)
+        hits = details["Significant in direction"]
+        if hits > max_genes and len(selected) == max_genes:
+            notice = (f"{hits:,} genes met the criteria. The active cohort allows the top {max_genes:,} "
+                      "genes for transfer. The full ranking is available in the results.")
+            raw = replace(raw, warnings=(*raw.warnings, notice))
     else:
-        ordered, selected = _rank_f(table, raw.genes, options, details)
+        ordered, selected = _rank_f(table, raw.genes, options, details, max_genes=max_genes)
     details["Eligible genes"] = len(ordered)
     table["Rank"] = pd.Series(np.arange(1, len(ordered) + 1), index=ordered, dtype="Int64")
     table["Selected"] = table.index.isin(selected)
@@ -593,7 +599,8 @@ def evaluate_model(
     if model not in options.available_models:
         raise ValueError("The model must match the ANOVA F selection method.")
     labels, base = _inputs(source, options, source_key)
-    key = fingerprint(_ranking_key(base, options), "model", model, options.count) if base else None
+    count = len(selected.genes) if selected is not None else options.count
+    key = fingerprint(_ranking_key(base, options), "model", model, count) if base else None
 
     def evaluate():
         reference = selected if selected is not None else clinical_result(source, options, cache, source_key)

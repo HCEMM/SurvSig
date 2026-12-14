@@ -20,9 +20,10 @@ from .finder_core import (
     FinderResult,
     fingerprint,
 )
-from .gene_input import MAX_GENES, GeneSelection
+from .gene_input import GeneSelection
 from .gene_mapping import MappingResult, exact_finder_result
 from .gene_subset import cached_gene_subset
+from .large_data import check_gene_count, gene_limit
 from .results_export import CsvResult, DeferredCsvResult
 
 
@@ -54,6 +55,7 @@ def _settings(options, source, active, result, run_id, candidates):
         "Reference samples": source.expression.shape[1], "Ranking samples": len(result.samples),
         "Eligible input rows": len(source.expression), "Active cohort": active.cohort,
         "Active samples": active.expression.shape[1], "Transferred": len(result.genes),
+        "Transfer limit": gene_limit(active.expression.shape[1]),
         "Candidates": "Custom list" if candidates is not None else "All measured",
         "Method": options.method, "Missing expression": "Legacy complete samples" if options.legacy else "Preserve samples",
         "Requested K": options.count if options.count is not None else "Automatic",
@@ -160,10 +162,13 @@ def apply_finder(source, active, options, cache, source_key, target_key, *, labe
     """Calculate once and project onto the active matrix without storing an expression copy."""
     from .finder_expression import expression_result, project_result
 
+    active_samples = active.expression.shape[1]
+    if options.count is not None:
+        check_gene_count(active_samples, options.count)
     model_result = None
     if options.clinical:
         from .finder_stats import clinical_result, evaluate_model
-        reference = clinical_result(source, options, cache, source_key)
+        reference = clinical_result(source, options, cache, source_key, max_genes=gene_limit(active_samples))
         if options.classifier:
             try:
                 model_result = evaluate_model(
@@ -182,8 +187,9 @@ def apply_finder(source, active, options, cache, source_key, target_key, *, labe
     else:
         reference = expression_result(source, options, cache, source_key)
     result = project_result(reference, active, options, cache, target_key)
-    if len(result.genes) > MAX_GENES or not result.genes.is_unique:
-        raise ValueError(f"Choose up to {MAX_GENES:,} distinct genes for transfer.")
+    check_gene_count(active_samples, len(result.genes))
+    if not result.genes.is_unique:
+        raise ValueError("Choose distinct genes for transfer.")
     identity = uuid4().hex
     return AppliedFinder(
         identity, source_key, target_key, source.cohort, source.cache_token, labels,

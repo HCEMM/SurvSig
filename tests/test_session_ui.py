@@ -153,6 +153,24 @@ def test_replacing_preview_with_corrupt_file_leaves_work_untouched(workspace):
     assert app.session_state["_statistics_session"] == "stale"
 
 
+def test_matrix_limit_applies_to_cached_confirmation_and_deferred_save(workspace, monkeypatch):
+    from survsig_remastered import large_data
+
+    app = _upload(workspace)
+    # 8 selected samples and 4 genes. Simulate a tighter limit after preview.
+    monkeypatch.setattr(large_data, "MAX_MATRIX_VALUES", 31)
+    app.button(key="restore_session").click().run()
+    assert not app.exception and not app.button and "_restored_genes" not in app.session_state
+    assert app.session_state["_statistics_session"] == "stale"
+    assert any("Could not restore" in message.value for message in app.warning)
+    source = AppTest.from_function(_app)
+    source.session_state["save_fixture"] = True
+    source.run()
+    assert not source.exception and not source.download_button
+    assert "_session_download" not in source.session_state
+    assert source.warning
+
+
 def test_changed_data_needs_confirmation_and_never_reuses_assignments(workspace):
     _change_data(workspace)
     app = _upload(workspace)

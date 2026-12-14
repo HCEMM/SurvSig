@@ -55,8 +55,8 @@ def test_missing_annotations_can_be_selected_as_a_value(cohort):
     assert select_subtypes(cohort, {"Stage": [None]}, mode="OR").expression.columns.tolist() == ["P2"]
 
 
-def test_tumor_type_picker_includes_all_types_for_pancancer_and_one_for_individual_types():
+def test_tumor_type_picker_starts_empty_for_pancancer_and_selects_individual_types():
     from survsig_remastered.selection import tumor_type_defaults
 
-    assert tumor_type_defaults("PanCancer", ("LUAD", "LUSC", "ACC")) == ("LUAD", "LUSC", "ACC")
+    assert tumor_type_defaults("PanCancer", ("LUAD", "LUSC", "ACC")) == ()
     assert tumor_type_defaults("LUSC", ("LUAD", "LUSC", "ACC")) == ("LUSC",)

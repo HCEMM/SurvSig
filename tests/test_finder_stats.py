@@ -45,6 +45,32 @@ def result(data, opts):
     return stats.clinical_result(data, opts, FinderCache(), None)
 
 
+def test_cross_cohort_budget_caps_transfer_only_and_reuses_all_tests(monkeypatch):
+    reference = cohort(n=1602)
+    reference.expression.iloc[:, :12] = 0
+    reference.expression.iloc[:, 12:] = 1
+    # Sparse survival annotations must not change the active matrix budget.
+    x = pd.DataFrame(np.broadcast_to(np.float32(1), (1602, 10000)), index=reference.expression.index)
+    active = replace(reference, cohort="TCGA", expression=x, annotations=pd.DataFrame(index=x.columns),
+                     survival=reference.survival.iloc[:0], subtype_fields=())
+    cache = FinderCache()
+    auto = options(MANN)
+    run = apply_finder(reference, active, auto, cache, b"source", b"full")
+    assert run.settings["Transfer limit"].iloc[0] == 750
+    assert run.result.details["Significant in direction"] == 1602
+    assert len(run.result.genes) == 750 and any("750" in warning for warning in run.result.warnings)
+    assert run.result.table["Adjusted P"].count() == 1602
+    monkeypatch.setattr(stats, "_raw_result", lambda *args: pytest.fail("recomputed reference"))
+    monkeypatch.setattr(stats, "multipletests", lambda *args, **kwargs: pytest.fail("recomputed correction"))
+    with pytest.raises(ValueError, match="750"):
+        apply_finder(reference, active, replace(auto, count=751), cache, b"source", b"full")
+    fewer = replace(active, expression=x.iloc[:, :5000], annotations=active.annotations.iloc[:5000])
+    run = apply_finder(reference, fewer, auto, cache, b"source", b"half")
+    assert len(run.result.genes) == 800
+    hits = apply_finder(reference, fewer, replace(auto, count=1500), cache, b"source", b"half")
+    assert len(hits.result.genes) == 1500 and len(hits.result.table) == 1602
+
+
 def test_categories_and_real_endpoint_only():
     data = cohort()
     for name in ("Sample ID", "Time", "Overall Survival Status", "Survival_months", "Status", "relapse_status"):

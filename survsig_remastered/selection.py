@@ -3,7 +3,7 @@ from pathlib import Path
 import streamlit as st
 
 from .cohort import CohortData, subtype_options, subtype_samples
-from .large_data import sample_limit, over_limit
+from .large_data import MAX_MATRIX_VALUES, gene_limit, over_limit, sample_limit
 from .filtered_cohort import filtered_cohort
 from .cohort_cache import (
     cohort_revision,
@@ -28,16 +28,20 @@ ENDPOINT_LABELS = {
 
 def tumor_type_defaults(requested: str, available: tuple[str, ...]) -> tuple[str, ...]:
     if requested == PANCANCER:
-        return available
+        return ()
     if requested not in available:
         raise ValueError(f"Unknown TCGA tumor type: {requested}")
     return (requested,)
 
 
+def _select_all_tumors(key: str, available: tuple[str, ...]) -> None:
+    st.session_state[key] = list(available)
+
+
 def render_tumor_types(available: tuple[str, ...]) -> tuple[str, ...]:
     requested = st.sidebar.selectbox(
         "Cancer type",
-        (*available, PANCANCER),
+        (PANCANCER, *available),
         key="tcga_tumor_type",
         help=cohort_help("TCGA"),
     )
@@ -48,7 +52,11 @@ def render_tumor_types(available: tuple[str, ...]) -> tuple[str, ...]:
         default=None if types_key in st.session_state else tumor_type_defaults(requested, available),
         key=types_key,
         disabled=requested != PANCANCER,
+        placeholder="Choose one or more tumor types",
     )
+    if requested == PANCANCER and len(selected) < len(available):
+        st.sidebar.button("Select all tumor types", key="tcga_select_all", type="tertiary",
+                          icon=":material/select_all:", on_click=_select_all_tumors, args=(types_key, available))
     return tuple(tumor for tumor in available if tumor in selected)
 
 
@@ -119,7 +127,9 @@ def render_cohort_selector(root: Path) -> tuple[CohortData | None, tuple]:
         tumor_types = render_tumor_types(available_tcga_types(root))
         st.sidebar.caption(f"[TCGA ↗]({STUDIES['TCGA'].url}) · [PanCanAtlas ↗]({GDC}) · [TCGA-CDR ↗]({CDR.url})")
         if not tumor_types:
-            st.sidebar.info("Select at least one tumor type.")
+            if st.session_state.get("main_analysis_tabs") != "Help":
+                st.info("Choose at least one tumor type in the sidebar or use **Select all tumor types** "
+                        "to include the full TCGA PanCancer cohort.")
             return None, ()
 
         data = tcga_for_filters(root, tumor_types)
@@ -185,6 +195,8 @@ def _on_gene_source_change() -> None:
 
 def render_gene_source() -> str:
     sidebar_section("Gene source", "genetics")
+    if st.session_state.get(_SOURCE_KEY) not in _SOURCES:
+        st.session_state.pop(_SOURCE_KEY, None)
     choice = st.sidebar.segmented_control(
         "Gene source", tuple(_SOURCES), default=None if _SOURCE_KEY in st.session_state else "My list",
         required=True, key=_SOURCE_KEY,
@@ -194,7 +206,7 @@ def render_gene_source() -> str:
         st.sidebar.caption("NE50 · 50 genes in 2 groups")
     elif choice == "Finder":
         st.sidebar.caption("Select genes in Gene Set Finder.")
-    return _SOURCES[choice]
+    return _SOURCES[choice or "My list"]
 
 
 def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dict | None = None, root=None) -> CohortData | None:
@@ -235,6 +247,10 @@ def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dic
         if st.session_state.get("main_analysis_tabs") != "Help":
             st.info(notice)
         return None
+    if n and not persistence:
+        summary.caption(f"Up to **{gene_limit(n):,} genes** for this selection",
+                        help=f"The selected samples and genes can span up to {MAX_MATRIX_VALUES:,} values. "
+                             "Samples without survival data count towards this limit.")
     if root is not None and data.cohort == "TCGA" and not data.expression.shape[0] and n:
         return admitted_tcga(root, data, scope[1], samples)
     return filtered_cohort(data, selected, mode, reference=bool(persistence), samples=samples)

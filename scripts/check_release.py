@@ -78,10 +78,11 @@ def check():
         state["tcga_loaded_types:PanCancer"] = ["LUAD", "LUSC"]
         visit("Clustering")
         assert len(state["_export_samples"]) == 1016
-        tcga, before_draw = export()
-        at.button(key="hm_drawer").click()
+        tcga, before_repeat = export()
+        assert state["_clustering_heatmap_render"][1] and state["_clustering_survival_render"][1]
+        assert not any(b.key == "hm_drawer" for b in at.button)
         visit("Clustering")
-        assert export()[1] == before_draw
+        assert export()[1] == before_repeat
         state["_session_confirmed"] = session_data.preview(tcga, assets)
         visit("Clustering")
         unchanged_id = state["session_id"]
@@ -92,9 +93,9 @@ def check():
         assert changed["cohort"]["endpoint"] == "PFI"
         assert state["session_id"] == unchanged_id and state["_prepared_clustering"] is saved
         assert changed["clustering"] == tcga["clustering"]
-        assert before_draw["survival_summary"] != after["survival_summary"]
+        assert before_repeat["survival_summary"] != after["survival_summary"]
         assert any("Using saved" in caption.value for caption in at.caption)
-        print("Verified 8 views, exports before/after Draw, OS to PFI and restored assignments.")
+        print("Verified 8 views, automatic PanCancer plots, stable exports, OS to PFI and restored assignments.")
 
 
 if __name__ == "__main__":

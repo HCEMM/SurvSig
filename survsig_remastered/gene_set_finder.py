@@ -22,9 +22,10 @@ from .finder_controls import (
 )
 from .finder_core import APPLIED_REPORT, FinderCache, cohort_key, fingerprint
 from .finder_session import apply_finder, label_key, model_exports, scope_options
-from .gene_input import MAX_GENES, GeneSelection, select_input
+from .gene_input import GeneSelection, select_input
 from .gene_mapping import _dictionary_source
 from .gene_subset import clear_gene_subset
+from .large_data import gene_limit
 from .lung import LUNG_COHORTS
 from .results_export import CsvResult
 from .selection import cached_cohort, render_subtype_filter
@@ -35,15 +36,15 @@ _MODEL = "finder-model"
 _CANDIDATES = "finder-candidates"
 
 
-def _candidate_key():
+def _candidate_key(max_genes):
     state = st.session_state
-    return fingerprint(MAX_GENES, state.get("_choices:finder-candidates"),
+    return fingerprint(max_genes, state.get("_choices:finder-candidates"),
                        state.get("finder_pasted", ""), _dictionary_source())
 
 
-def _source_controls(active, legacy_root):
+def _source_controls(active, legacy_root, max_genes):
     analysis_heading("Gene Set Finder", f"**{active.cohort}** · {active.expression.shape[1]:,} active samples · "
-                     f"{active.expression.shape[0]:,} measured genes · Transfer up to {MAX_GENES:,} genes")
+                     f"{active.expression.shape[0]:,} measured genes · Transfer up to {max_genes:,} genes")
     with st.container(key="finder-result-switch"):
         mode = st.segmented_control(
             "Search by", ("Expression", "Clinical groups"), required=True, default="Expression",
@@ -60,8 +61,9 @@ def _source_controls(active, legacy_root):
     )
     candidates = controls.cell().selectbox(
         "Candidate genes", ("All measured", "Custom list"), key="gf_candidates", persist_state="page",
-        help=f"Search all measured genes or enter up to {MAX_GENES:,} distinct names. "
-             f"Finder transfers up to {MAX_GENES:,} genes to the analysis.",
+        help="Search all measured genes or supply a custom list. "
+             f"The active sample count limits both custom lists and transfers to {max_genes:,} genes, "
+             "even when you rank genes in a different reference cohort.",
     )
     prefix = EXPR if mode == "Expression" else CLIN
     if st.session_state.get("_gf_basis:" + prefix) != basis:
@@ -86,9 +88,13 @@ def _source_controls(active, legacy_root):
     return source, prefix, candidates == "Custom list", policy == POLICIES[1]
 
 
-def _restrict(source, paths, exports):
+def _restrict(source, paths, exports, max_genes):
     with st.expander("Candidate genes", expanded=True):
-        candidates = select_input(source, paths, exports, slot=_CANDIDATES, visible=True)
+        try:
+            candidates = select_input(source, paths, exports, slot=_CANDIDATES, visible=True, max_genes=max_genes)
+        except ValueError as error:
+            st.error(str(error))
+            return None, None
     if candidates is None:
         return None, None
     report = candidates.measured_report()
@@ -107,7 +113,7 @@ def _restrict(source, paths, exports):
 def _current_hidden(run, active, key, legacy_root):
     if run is None or run.target_key != key:
         return False
-    if run.candidate_key is not None and _candidate_key() != run.candidate_key:
+    if run.candidate_key is not None and _candidate_key(gene_limit(active.expression.shape[1])) != run.candidate_key:
         return False
     if run.basis == active.cohort:
         return run.labels == label_key(active, run.options.field)
@@ -115,8 +121,8 @@ def _current_hidden(run, active, key, legacy_root):
     return bool(run.revision and cohort_revision(legacy_root, run.basis) == run.revision)
 
 
-def _edit(active, legacy_root, paths, exports, key, cache, run):
-    reference, prefix, restricted, legacy = _source_controls(active, legacy_root)
+def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
+    reference, prefix, restricted, legacy = _source_controls(active, legacy_root, max_genes)
     if reference is None:
         return None, None
     source = reference
@@ -125,17 +131,18 @@ def _edit(active, legacy_root, paths, exports, key, cache, run):
         st.info("Select reference subtypes with at least one sample.")
         return None, None
     if restricted:
-        source, candidates = _restrict(reference, paths, exports)
+        source, candidates = _restrict(reference, paths, exports, max_genes)
         if source is None:
             return None, None
-        candidate_key = _candidate_key()
+        candidate_key = _candidate_key(max_genes)
     else:
         clear_gene_subset(_CANDIDATES)
     source_key = key if source is active else cohort_key(source)
     if prefix == EXPR:
-        options = expression_controls(source, cache, source_key, legacy=legacy, cross_cohort=reference is not active)
+        options = expression_controls(source, cache, source_key, legacy=legacy,
+                                      cross_cohort=reference is not active, max_genes=max_genes)
     else:
-        options = clinical_controls(source, legacy=legacy)
+        options = clinical_controls(source, legacy=legacy, max_genes=max_genes)
     buttons = st.container(horizontal=True)
     requested = buttons.button("Apply Finder settings", key="gf_apply", disabled=options is None, type="primary")
     buttons.button("Reset settings", on_click=reset_options, args=(prefix,), key="gf_reset")
@@ -253,8 +260,9 @@ def render_gene_set_finder(
         state[_SESSION] = FinderCache()
     cache = state[_SESSION]
     run = cache.get(APPLIED_REPORT, defer_ranking=not visible) if current else None
-    if run and len(run.result.genes) > MAX_GENES:
-        st.sidebar.warning(f"The previous Finder result exceeds {MAX_GENES:,} genes. "
+    max_genes = gene_limit(active.expression.shape[1])
+    if run and max(len(run.result.genes), run.options.count or 0) > max_genes:
+        st.sidebar.warning(f"The previous Finder result exceeds the current limit of {max_genes:,} genes. "
                            "Open Gene Set Finder and apply the settings again.")
         run = None
     if run and run.identity != current:
@@ -262,7 +270,7 @@ def render_gene_set_finder(
     target_key = cohort_key(active)
     source = None
     if visible:
-        run, source = _edit(active, legacy_root, paths, exports, target_key, cache, run)
+        run, source = _edit(active, legacy_root, paths, exports, target_key, cache, run, max_genes)
     elif not _current_hidden(run, active, target_key, legacy_root):
         return None
     if run is None:

@@ -73,6 +73,7 @@ class HeatmapAppearance:
     sample_font_size: float | None = None
     gene_name_rotation: int = 0
     sample_name_rotation: int = 90
+    sample_group_label: str | None = None
 
 
 DEFAULT_HEATMAP_APPEARANCE = HeatmapAppearance()
@@ -338,6 +339,9 @@ def render_tilesig_expression(
     annotations = annotations.reindex(matrix.columns).astype("string")
     if not appearance.sample_cluster_track:
         annotations = annotations.drop(columns="Cluster", errors="ignore")
+    elif appearance.sample_group_label and "Cluster" in annotations:
+        annotations = annotations.rename(columns={"Cluster": appearance.sample_group_label})
+        annotation_colors = {**annotation_colors, appearance.sample_group_label: annotation_colors["Cluster"]}
     track_height = appearance.annotation_height_mm
     if track_height is None:
         n_tracks = len(annotations.columns)

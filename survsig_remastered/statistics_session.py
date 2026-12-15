@@ -12,7 +12,7 @@ from .cohort import CohortData
 from .finder_core import FinderCache, fingerprint
 from .results_export import CsvResult
 from .ssgsea_cox_model import AGE_FIELDS, _MISSING
-from .statistics_cox_model import AGE_SOURCES, statistics_cox_sources
+from .statistics_cox_model import AGE_SOURCES, grouping_source, statistics_cox_sources
 
 _MOLECULAR = {
     "NAPY", "EMT", "NE", "Molecular_Subtypes", "Molecular_clusters", "Merged_Mol_clusters",
@@ -27,15 +27,18 @@ def sample_labels(samples: pd.DataFrame | None, data: CohortData) -> pd.Series:
         return pd.Series(dtype=str, name="Cluster")
     if not samples.index.is_unique or not samples.index.isin(data.annotations.index).all():
         raise ValueError("Sample clusters must have unique identifiers from the current cohort.")
-    return samples["Cluster"].dropna().astype(str).loc[lambda s: s.str.strip().ne("")]
+    labels = samples["Cluster"].dropna().astype(str).loc[lambda s: s.str.strip().ne("")]
+    if annotation := samples.attrs.get("sample_annotation"):
+        from .sample_grouping import MISSING_GROUP
+
+        # A gray point on the scatter is not a measured category for inference.
+        labels = labels.loc[labels.ne(MISSING_GROUP)]
+        labels.attrs["sample_annotation"] = annotation
+    return labels
 
 
 def finder_outcome(exports: dict, data: CohortData) -> str:
-    """Only the currently validated Finder hand-off is present in this rerun's exports.
-
-    A reference with the same cohort is the active selection itself. Finder ranks
-    a subset of those samples, all of which are retained through gene selection.
-    """
+    """Check the current handoff for overlap with the independent ranking sample set."""
     return finder_field(exports, data.cohort)
 
 
@@ -44,7 +47,8 @@ def finder_field(exports: dict, cohort: str) -> str:
     if settings is None or settings.table.empty:
         return ""
     run = settings.table.iloc[0]
-    if run["Reference"] != cohort or not run.get("Ranking samples", 0):
+    if (run["Reference"] != cohort or not run.get("Ranking samples", 0)
+            or run.get("Overlapping ranking samples") == 0):
         return ""
     field_name = run.get("Clinical detail", "")
     return "Age" if field_name in (*AGE_FIELDS, AGE_SOURCES.get(cohort)) else field_name
@@ -116,10 +120,13 @@ class AssociationSession:
     current: tuple | None = None
 
     def inputs(self, data, labels):
-        sources = _sources(data)
+        # The annotation used to define groups cannot also be an association test.
+        annotation = labels.attrs.get("sample_annotation")
+        grouping = grouping_source(data, annotation)
+        sources = {key: value for key, value in _sources(data).items() if value != grouping}
         raw = data.annotations.loc[labels.index, list(sources.values())]
         raw.columns = list(sources)
-        base = fingerprint("clinical-v1", data.cohort, data.cache_token, tuple(labels.items()))
+        base = fingerprint("clinical-v2", data.cohort, data.cache_token, annotation, tuple(labels.items()))
         source = fingerprint(base, tuple(sources.items()), _revision(raw))
         return base, source, raw
 
@@ -165,7 +172,7 @@ class AssociationSession:
         return None
 
 
-def export_associations(exports, overview, table, name, detail, options, *, cohort, finder):
+def export_associations(exports, overview, table, name, detail, options, *, cohort, finder, annotation=None):
     results = overview.copy()
     results["Source"] = results.Variable.map(origin)
     results["Selection note"] = np.where(results.Variable.eq(finder), EXPLORATORY, "")
@@ -178,6 +185,8 @@ def export_associations(exports, overview, table, name, detail, options, *, coho
         "Seed": options.seed, "Finder outcome in cohort": finder,
         "Selection note": EXPLORATORY if finder in set(overview.Variable) else "",
     }
+    if annotation:
+        context["Grouping annotation"] = annotation
     exports["statistics_associations.csv"] = CsvResult(pd.DataFrame([context]), index=False)
     if detail is None:
         return
@@ -190,4 +199,4 @@ def export_associations(exports, overview, table, name, detail, options, *, coho
     for attr in ("counts", "expected", "residuals"):
         values = getattr(detail, attr)
         if not values.empty:
-            exports[f"statistics_{attr}.csv"] = CsvResult(values.rename_axis("Cluster"))
+            exports[f"statistics_{attr}.csv"] = CsvResult(values)

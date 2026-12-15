@@ -10,6 +10,8 @@
     --ss-line: #d3e2ed;
     --ss-field: #b9cfdf;
     --ss-light: #f1f7fc;
+    --ss-nav-hover: #e7f3fc;
+    --ss-nav-active: #d4ecfb;
     --ss-top: 82px;
     --ss-gutter: clamp(18px, 2.4vw, 40px);
     --ss-font: Arial, "DejaVu Sans", sans-serif;
@@ -62,7 +64,7 @@ main#stMain:focus-visible::before { box-shadow: none; }
     min-height: var(--ss-top);
     padding: 8px 60px 8px clamp(9px, 1.4cqw, 20px);
     gap: 6px 3px;
-    background: white;
+    background: var(--ss-light);
     border: 0;
     border-bottom: 1px solid var(--ss-line);
 }
@@ -88,7 +90,7 @@ main#stMain:focus-visible::before { box-shadow: none; }
     background: transparent;
     color: #34516b;
     text-decoration: none;
-    transition: color .16s ease;
+    transition: color .16s ease, background-color .16s ease;
 }
 .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"] p {
     color: inherit;
@@ -115,7 +117,7 @@ main#stMain:focus-visible::before { box-shadow: none; }
     width: 50px;
     height: 36px;
     border-radius: 10px;
-    background: #dff3ff;
+    background: var(--ss-nav-active);
     opacity: 0;
     transition: opacity .18s ease;
 }
@@ -155,13 +157,16 @@ main#stMain:focus-visible::before { box-shadow: none; }
     --ss-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.4'/%3E%3Cpath d='M9.3 9a2.7 2.7 0 1 1 4.5 2c-1.5 1.3-1.8 1.2-1.8 2.5M12 17h.01'/%3E%3C/svg%3E");
 }
 @media (hover: hover) {
-    .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"]:hover { color: #005884; }
+    .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"]:hover {
+        background-color: var(--ss-nav-hover);
+        color: #005884;
+    }
     .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"]:hover::before {
         transform: translateY(-2px);
         background-color: #0076ad;
     }
 }
-.st-key-main_analysis_tabs > div > [role="tablist"] > [aria-selected="true"] { color: #004c86; }
+.st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"][aria-selected="true"] { color: #004c86; }
 .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"][aria-selected="true"]::before { background-color: #0079ba; }
 .st-key-main_analysis_tabs > div > [role="tablist"] > [role="tab"][aria-selected="true"]::after { opacity: 1; }
 .st-key-main_analysis_tabs [role="tablist"] > [role="tab"]:focus-visible {
@@ -195,7 +200,7 @@ main#stMain:focus-visible::before { box-shadow: none; }
 }
 /* With the rail folded, Streamlit puts the brand and expand control in the toolbar. */
 .stApp [data-testid="stHeaderLogoContainer"] {
-    background: white;
+    background: var(--ss-light);
     padding: 3px 7px;
     border-radius: 7px;
     margin: 4px 0 0 4px;
@@ -205,17 +210,17 @@ main#stMain:focus-visible::before { box-shadow: none; }
 .stApp [data-testid="stExpandSidebarButton"] {
     width: 30px;
     height: 32px;
-    background: #e7f7ff;
+    background: var(--ss-nav-hover);
     border-radius: 7px;
 }
 .stApp [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { color: var(--survsig-navy); }
-.stApp [data-testid="stExpandSidebarButton"]:hover { background: white; }
+.stApp [data-testid="stExpandSidebarButton"]:hover { background: var(--ss-nav-active); }
 .stApp [data-testid="stHeader"] [data-testid="stStatusWidget"] button {
     color: var(--ss-action);
     background-color: white;
 }
 
-/* The rail retains the large, unmodified SurvSig + HCEMM lockup. */
+/* Keep the expanded sidebar beside the main view on desktop. */
 @media (min-width: 769px) {
     section[data-testid="stSidebar"][data-collapsed="false"] { position: relative !important; margin-right: 0 !important; }
 }
@@ -226,7 +231,7 @@ section[data-testid="stSidebar"] {
 [data-testid="stSidebarContent"] { padding: 0 !important; scrollbar-gutter: auto; scrollbar-width: thin; scrollbar-color: #b2ccdf transparent; }
 [data-testid="stSidebar"][data-collapsed="false"] [data-testid="stSidebarHeader"] {
     position: relative;
-    background: white;
+    background: var(--ss-light);
     height: auto;
     border-bottom: 1px solid var(--ss-line);
     padding: 25px 13px 12px;
@@ -467,6 +472,59 @@ section[data-testid="stSidebar"] {
     .stApp [data-testid="stHorizontalBlock"] button[data-testid="stPopoverButton"] { padding-inline: 6px; }
 }
 
+/* Keep the footer in the page flow, below long reports and at the foot of short views. */
+[data-testid="stMainBlockContainer"]:has(.ss-footer) { padding-bottom: 0; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]:has(.ss-footer) {
+    min-height: 100dvh;
+}
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has(.ss-footer) {
+    margin-top: auto;
+}
+.ss-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 5px;
+    padding: 8px 14px;
+    text-align: center;
+    color: #536b80;
+    font: 13px/18px var(--ss-font);
+}
+.ss-footer a {
+    padding: 3px 5px;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+.ss-footer a:is(:hover, :focus-visible) { color: var(--ss-action); text-decoration: underline; }
+/* Allow the fixed notice to share the bottom row when the view is wide enough. */
+@container (900px <= width < 1680px) {
+    .stApp:has(.checkbox-cb:not(:checked)) .ss-footer {
+        margin-inline-end: min(540px, 1680px - 100cqi);
+    }
+}
+@container (width < 900px) {
+    .stApp:has(.checkbox-cb:not(:checked)) .ss-footer {
+        --notice-space: 68px;
+        margin-bottom: var(--notice-space);
+        scroll-margin-bottom: var(--notice-space);
+    }
+}
+@container (900px <= width < 1130px) {
+    .stApp:has(.checkbox-cb:not(:checked)) .ss-footer { font-size: 12px; padding: 5px 8px; gap: 0 3px; }
+}
+@container (900px <= width < 1075px) {
+    .stApp:has(.checkbox-cb:not(:checked)) .ss-footer span[aria-hidden] { display: none; }
+}
+@container (width < 600px) {
+    .ss-footer { font-size: 12px; padding: 5px 10px; }
+    .ss-footer span[aria-hidden] { display: none; }
+}
+@media (max-width: 550px) {
+    .stApp:has(.checkbox-cb:not(:checked)) .ss-footer { --notice-space: 94px; }
+}
+
 /* Notice is out of the analysis layout, scoped to avoid restyling unrelated links. */
 .checkbox-cb { position: fixed; bottom: 0; height: 1px; width: 1px; opacity: 0; }
 .checkbox-cb:checked, .checkbox-cb:checked + .cookie-bar { display: none; }
@@ -507,7 +565,7 @@ section[data-testid="stSidebar"] {
     top: 0;
     z-index: 20;
     padding: 17px 58px 17px 120px;
-    background: white;
+    background: var(--ss-light);
     border-bottom: 1px solid var(--ss-line);
 }
 [data-testid="stMainBlockContainer"] { container-type: inline-size; }
@@ -528,7 +586,10 @@ section[data-testid="stSidebar"] {
 }
 .st-key-compact_navigation [data-baseweb="select"] > div {
     border: 1px solid var(--ss-field);
-    background: var(--ss-light);
+}
+.st-key-compact_navigation [data-baseweb="select"] > div,
+.st-key-compact_navigation [data-testid="stSelectbox"] div:has(> input[role="combobox"]) {
+    background: var(--ss-nav-active);
 }
 @media (max-width: 415px) {
     .stApp [data-testid="stHeaderLogoContainer"] { display: none; }

@@ -1,6 +1,39 @@
 from streamlit.testing.v1 import AppTest
 
 
+def test_subtype_counts_keep_raw_values_and_source_order_across_sidebar_filters():
+    app = AppTest.from_string("""
+import pandas as pd
+import streamlit as st
+from survsig_remastered.cohort import CohortData
+from survsig_remastered.selection import render_global_subtypes
+
+fields = pd.DataFrame({
+    "Group": pd.Categorical(["B", "A", "A", "B", "A", "A"], categories=["A", "B", "C"]),
+    "Stage": pd.array([2, None, 1, 2, None, 1], dtype="Int64"),
+})
+data = CohortData("George-SCLC", pd.DataFrame([[2., 4., 3., 1., 0., 2.]]), fields,
+                  pd.DataFrame(columns=["Time", "Status"]), "OS", ("Group", "Stage"), "r1")
+filters = {}
+selected = render_global_subtypes(data, (data.cohort, (), False), filters=filters)
+st.session_state.filters = filters
+st.session_state.samples = list(selected.expression.columns)
+""").run()
+
+    assert not app.exception
+    group, stage = app.sidebar.multiselect
+    assert group.options == ["B (2)", "A (4)"]
+    assert stage.options == ["2 (2)", "1 (2)", "(Missing) (2)"]
+    app.sidebar.radio[0].set_value("AND")
+    group.select("A")
+    stage.set_value([None, 1]).run()
+    assert not app.exception
+    assert app.session_state.filters == {"combine_fields": "AND", "filter: Group": ["A"], "filter: Stage": [None, 1]}
+    assert app.session_state.samples == [1, 2, 4, 5]
+    assert app.sidebar.multiselect[0].options == ["B (2)", "A (4)"]
+    assert app.sidebar.multiselect[1].values == ["(Missing) (2)", "1 (2)"]
+
+
 def test_pancancer_multiselect_reflects_the_selected_types():
     app = AppTest.from_string(
         """

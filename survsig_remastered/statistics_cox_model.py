@@ -44,16 +44,29 @@ def statistics_cox_sources(data: CohortData) -> dict[str, str]:
     return sources
 
 
+def grouping_source(data: CohortData, field: str | None) -> str | None:
+    """Resolve the selected display field to its clinical source before testing."""
+    if not field or field in data.subtype_fields:
+        return field
+    from .lung import LUNG_HEATMAP_ANNOTATIONS
+    from .tcga import TCGA_HEATMAP_ANNOTATIONS
+
+    extras = TCGA_HEATMAP_ANNOTATIONS if data.cohort == "TCGA" else LUNG_HEATMAP_ANNOTATIONS.get(data.cohort, {})
+    return extras.get(field, field)
+
+
 def prepare_statistics_cox(data: CohortData, labels: pd.Series, minimum: int = 3) -> CoxData:
     """Screen every categorical field among clustered samples with a valid endpoint."""
     rows = data.survival.reindex(labels.index).dropna()
     rows = rows[np.isfinite(rows.Time) & rows.Time.ge(0) & rows.Status.isin([0, 1])]
-    sources = statistics_cox_sources(data)
+    # A clinical variable defining the groups would duplicate the group contrasts.
+    grouping = grouping_source(data, labels.attrs.get("sample_annotation"))
+    sources = {key: value for key, value in statistics_cox_sources(data).items() if value != grouping}
     categorical = tuple(field for field in sources if field not in AGE_FIELDS)
     frame = cox_frame(data, rows.assign(Cluster=labels), minimum, sources, categorical)
     # These continuous fields are not offered by the legacy score-based Cox views.
     source = AGE_SOURCES.get(data.cohort)
-    if source in data.annotations and not set(AGE_FIELDS).intersection(frame):
+    if source != grouping and source in data.annotations and not set(AGE_FIELDS).intersection(frame):
         age = pd.to_numeric(data.annotations[source].reindex(rows.index), errors="coerce")
         age = age.where(np.isfinite(age)).astype(float)
         if age.nunique() >= 2:
@@ -93,7 +106,8 @@ def cox_samples(labels: pd.Series, frame: pd.DataFrame, fields: tuple[str, ...])
     reason.loc[frame.index] = ""
     for field in fields:
         missing = frame.index[frame[field].isna()]
-        reason.loc[missing] += field + ", "
+        name = labels.attrs.get("sample_annotation", field) if field == "Cluster" else field
+        reason.loc[missing] += name + ", "
     reasons = reason.str.rstrip(", ")
     return pd.DataFrame({
         "Sample": labels.index, "Cluster": labels, "Time": frame.Time, "Status": frame.Status,

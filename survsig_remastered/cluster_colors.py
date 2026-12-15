@@ -8,6 +8,8 @@ import pandas as pd
 import streamlit as st
 from plotly.colors import qualitative, unlabel_rgb
 
+from .sample_grouping import MISSING_GROUP, current_annotation
+
 _OVERRIDES = "_cluster_color_overrides"
 
 
@@ -42,19 +44,35 @@ def _field_key(axis: str, editor: str, label: str) -> str:
     return f"{editor}_cluster_color:{axis}:{label!r}"
 
 
+def _palette_scope(axis):
+    field = current_annotation() if axis == "sample" else None
+    return f"annotation:{field}" if field else axis
+
+
 def cluster_palette(labels: pd.Series, *, axis: str) -> dict[str, str]:
-    palette = default_cluster_palette(labels)
+    scope = _palette_scope(axis)
+    if scope != axis:
+        from .heatmap_annotation_presets import CATEGORY_COLORS
+
+        known = CATEGORY_COLORS.get(current_annotation(), {})
+        missing = labels.eq(MISSING_GROUP).fillna(False)
+        palette = default_cluster_palette(labels[~missing])
+        palette = {key: _hex(known.get(key, color)) for key, color in palette.items()}
+        if missing.any():
+            palette[MISSING_GROUP] = "#A9A9AB"
+    else:
+        palette = default_cluster_palette(labels)
     overrides = st.session_state.setdefault(_OVERRIDES, {})
-    if axis not in overrides:
+    if scope not in overrides:
         # Preserve colors already applied on the old Clustering heatmap.
-        overrides[axis] = {
+        overrides[scope] = {
             label: _hex(color)
             for label, default in palette.items()
-            if axis == "sample"
+            if scope == "sample"
             and (color := st.session_state.get(_field_key(axis, "heatmap", label)))
             and _hex(color) != default
         }
-    return {label: overrides[axis].get(label, color) for label, color in palette.items()}
+    return {label: overrides[scope].get(label, color) for label, color in palette.items()}
 
 
 def render_cluster_color_editor(
@@ -62,6 +80,7 @@ def render_cluster_color_editor(
 ) -> ClusterColorEditor:
     if not palette:
         return ClusterColorEditor(axis, ())
+    scope = _palette_scope(axis)
     columns = panel.columns(min(4, len(palette)))
     fields = []
     for column, (label, color) in zip(cycle(columns), palette.items()):
@@ -74,10 +93,10 @@ def render_cluster_color_editor(
             st.session_state[key] = color
             default = None
         field = label, key, color
-        callback = {"on_change": commit_cluster_colors, "args": (ClusterColorEditor(axis, (field,)),)} if live else {}
+        callback = {"on_change": commit_cluster_colors, "args": (ClusterColorEditor(scope, (field,)),)} if live else {}
         column.color_picker(label, value=default, key=key, **callback)
         fields.append(field)
-    return ClusterColorEditor(axis, tuple(fields))
+    return ClusterColorEditor(scope, tuple(fields))
 
 
 def commit_cluster_colors(*editors: ClusterColorEditor) -> None:
@@ -115,5 +134,5 @@ def cluster_color_menu(
             shown = {group: palette[group]}
         render_cluster_color_editor(st, shown, axis=axis, editor=editor, live=True)
         st.button("Reset group colors", icon=":material/restart_alt:", type="tertiary",
-                  key=f"cluster_colors_reset:{scope}", on_click=_reset_colors, args=(axis,))
+                  key=f"cluster_colors_reset:{scope}", on_click=_reset_colors, args=(_palette_scope(axis),))
 

@@ -31,6 +31,11 @@ def _software():
 def _axis(settings, shape, seed, uploaded, failure):
     if settings is None:
         return {}, {"method": "Uploaded labels" if uploaded else "Disabled"}
+    labels = None
+    if getattr(settings, "annotation", None) is not None:
+        labels = {"method": "Annotation", "annotation": settings.annotation}
+    elif uploaded:
+        labels = {"method": "Uploaded labels"}
     if settings.reduction == CONSENSUS_NMF:
         params = embedding_defaults(CONSENSUS_NMF, shape, 2) | settings.reduction_parameters
         if failure:
@@ -39,7 +44,7 @@ def _axis(settings, shape, seed, uploaded, failure):
                     "seed": "Not controlled by the run seed", **params}
     if failure == "embedding":
         return ({"method": settings.reduction, "status": "Failed"},
-                {"method": "Uploaded labels" if uploaded else "Not run"})
+                labels or {"method": "Not run"})
 
     method, dimensions, actual_seed, embedding = effective_embedding(
         settings.reduction, shape, settings.dimensions, seed, settings.reduction_parameters,
@@ -51,8 +56,8 @@ def _axis(settings, shape, seed, uploaded, failure):
     if settings.reduction == NO_REDUCTION:
         embedding["selection"] = NO_REDUCTION
     embedding["method"] = method
-    if uploaded:
-        return embedding, {"method": "Uploaded labels"}
+    if labels:
+        return embedding, labels
     if failure == "clustering":
         return embedding, {"method": settings.cluster_method, "status": "Failed"}
     clustering = effective_clustering(

@@ -21,6 +21,7 @@ from .finder_controls import (
     restore_options,
 )
 from .finder_core import APPLIED_REPORT, FinderCache, cohort_key, fingerprint
+from .finder_reference import REFERENCE_PENDING, select_reference
 from .finder_session import apply_finder, label_key, model_exports, scope_options
 from .gene_input import GeneSelection, select_input
 from .gene_mapping import _dictionary_source
@@ -28,7 +29,6 @@ from .gene_subset import clear_gene_subset
 from .large_data import gene_limit
 from .lung import LUNG_COHORTS
 from .results_export import CsvResult
-from .selection import cached_cohort, render_subtype_filter
 
 _SESSION = "_finder_cache"
 _CURRENT = "_finder_applied"
@@ -36,13 +36,14 @@ _MODEL = "finder-model"
 _CANDIDATES = "finder-candidates"
 
 
-def _candidate_key(max_genes):
+def _candidate_key():
     state = st.session_state
-    return fingerprint(max_genes, state.get("_choices:finder-candidates"),
+    upload = state.get("gene-import:finder-candidates:source")
+    return fingerprint(upload.identity if upload else None, state.get("_choices:finder-candidates"),
                        state.get("finder_pasted", ""), _dictionary_source())
 
 
-def _source_controls(active, legacy_root, max_genes):
+def _source_controls(active, legacy_root, max_genes, filters, reference_filters):
     analysis_heading("Gene Set Finder", f"**{active.cohort}** · {active.expression.shape[1]:,} active samples · "
                      f"{active.expression.shape[0]:,} measured genes · Transfer up to {max_genes:,} genes")
     with st.container(key="finder-result-switch"):
@@ -62,8 +63,7 @@ def _source_controls(active, legacy_root, max_genes):
     candidates = controls.cell().selectbox(
         "Candidate genes", ("All measured", "Custom list"), key="gf_candidates", persist_state="page",
         help="Search all measured genes or supply a custom list. "
-             f"The active sample count limits both custom lists and transfers to {max_genes:,} genes, "
-             "even when you rank genes in a different reference cohort.",
+             f"The limit of {max_genes:,} genes applies to K and transfer. Candidate lists may be larger.",
     )
     prefix = EXPR if mode == "Expression" else CLIN
     if st.session_state.get("_gf_basis:" + prefix) != basis:
@@ -74,24 +74,14 @@ def _source_controls(active, legacy_root, max_genes):
         help="Preserve samples uses measurements per gene where possible, and complete genes for components. "
              "Legacy mode drops samples with incomplete profiles as in the previous Finder.",
     )
-    source = active
-    if basis != active.cohort:
-        source = cached_cohort(legacy_root, basis, "OS", False, ())
-        with st.expander("Reference filters") as panel:
-            st.caption("Separate reference · OS · no additional cohort exclusions")
-            source = render_subtype_filter(source, ("finder_reference", basis), panel)
-        if source is None:
-            return None, prefix, False, False
-    if source is not active:
-        st.caption(f"Reference · {source.cohort} · {source.expression.shape[1]:,} samples  /  "
-                   f"Active · {active.cohort} · {active.expression.shape[1]:,} samples")
+    source = select_reference(active, legacy_root, basis, filters, reference_filters=reference_filters)
     return source, prefix, candidates == "Custom list", policy == POLICIES[1]
 
 
-def _restrict(source, paths, exports, max_genes):
+def _restrict(source, paths, exports):
     with st.expander("Candidate genes", expanded=True):
         try:
-            candidates = select_input(source, paths, exports, slot=_CANDIDATES, visible=True, max_genes=max_genes)
+            candidates = select_input(source, paths, exports, slot=_CANDIDATES, visible=True)
         except ValueError as error:
             st.error(str(error))
             return None, None
@@ -105,18 +95,51 @@ def _restrict(source, paths, exports, max_genes):
     subset = candidates.selected
     if subset is None:
         return None, report
+    if subset.columns.equals(source.expression.columns):
+        return replace(source, expression=subset), report
     samples = subset.columns
     return replace(source, expression=subset, annotations=source.annotations.loc[samples],
                    survival=source.survival.loc[samples[samples.isin(source.survival.index)]]), report
 
 
-def _current_hidden(run, active, key, legacy_root):
-    if run is None or run.target_key != key:
+def _compatible_target(run, active, key, filters):
+    if run.target_key == key:
+        return True
+    # Only an independent reference with a known dataset revision can
+    # keep its ranking across changes to the target sample columns.
+    settings = run.settings.iloc[0]
+    return (filters is not None and bool(active.cache_token)
+            and settings["Active cohort"] == active.cohort and settings["Active revision"] == active.cache_token)
+
+
+def _current_hidden(run, active, legacy_root, filters):
+    state = st.session_state
+    if state.get(f"finder_reference:{active.cohort}", run.basis) != run.basis:
         return False
-    if run.candidate_key is not None and _candidate_key(gene_limit(active.expression.shape[1])) != run.candidate_key:
+    if (state.get("gf_mode") == "Clinical groups") != run.options.clinical:
+        return False
+    # A widget event and a tab switch can arrive together. Check the controls
+    # behind scope_options without changing the meaning of draft K, seed, etc.
+    if run.options.clinical:
+        prefix = CLIN
+        fields = ("field", "groups:" + run.options.field, "scope:" + run.options.method, "top",
+                  "balance", "balance_top", "pca", "components", "representative", "distance", "reduce", "keep")
+    else:
+        prefix = EXPR
+        fields = ("filter", "variance_source")
+    for field in ("method", "policy", *fields):
+        key = prefix + field
+        if key in run.edits and state.get(key, run.edits[key]) != run.edits[key]:
+            return False
+    if (state.get("gf_candidates") == "Custom list") != (run.candidate_key is not None):
+        return False
+    if run.candidate_key is not None and _candidate_key() != run.candidate_key:
         return False
     if run.basis == active.cohort:
-        return run.labels == label_key(active, run.options.field)
+        if filters is None:
+            return run.labels == label_key(active, run.options.field)
+        field = run.options.field
+        return not field.endswith(" Status (event)") or field == f"{active.endpoint} Status (event)"
     # No reference load or new statistical work is allowed on a hidden tab.
     return bool(run.revision and cohort_revision(legacy_root, run.basis) == run.revision)
 
@@ -126,8 +149,11 @@ def _fill_suggestion(prefix, count):
     st.session_state[prefix + "count"] = count
 
 
-def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
-    reference, prefix, restricted, legacy = _source_controls(active, legacy_root, max_genes)
+def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes, filters):
+    reference_filters = {}
+    reference, prefix, restricted, legacy = _source_controls(
+        active, legacy_root, max_genes, filters, reference_filters,
+    )
     if reference is None:
         return None, None
     source = reference
@@ -136,16 +162,16 @@ def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
         st.info("Select reference subtypes with at least one sample.")
         return None, None
     if restricted:
-        source, candidates = _restrict(reference, paths, exports, max_genes)
+        source, candidates = _restrict(reference, paths, exports)
         if source is None:
             return None, None
-        candidate_key = _candidate_key(max_genes)
+        candidate_key = _candidate_key()
     else:
         clear_gene_subset(_CANDIDATES)
     source_key = key if source is active else cohort_key(source)
     if prefix == EXPR:
         options = expression_controls(source, cache, source_key, legacy=legacy,
-                                      cross_cohort=reference is not active, max_genes=max_genes)
+                                      cross_cohort=reference.cohort != active.cohort, max_genes=max_genes)
     else:
         options = clinical_controls(source, legacy=legacy, max_genes=max_genes)
     buttons = st.container(horizontal=True)
@@ -162,29 +188,32 @@ def _edit(active, legacy_root, paths, exports, key, cache, run, max_genes):
             try:
                 run = apply_finder(
                     source, active, options, cache, source_key, key, labels=labels, candidate_key=candidate_key,
-                    candidates=candidates, edits=edits,
+                    candidates=candidates, edits=edits, reference_filters=reference_filters,
                 )
             except (ArithmeticError, ValueError) as error:
                 st.warning(f"Could not select genes. {error}")
                 return None, None
-        cache.discard(_MODEL)
-        if not cache.store(APPLIED_REPORT, run):
-            if cache.store(APPLIED_REPORT, run.handoff_only()):
-                st.warning("Only the gene list and settings fit in the session cache. Download the full report now.")
-            else:
-                st.warning("The selection exceeds the session cache limit. Download it before changing views.")
-    elif (run is None or key != run.target_key or run.source_key != source_key or run.labels != labels
+    elif (run is None or run.source_key != source_key or run.labels != labels
           or run.candidate_key != candidate_key or scope_options(options) != scope_options(run.options)):
-        st.info("Apply Finder settings to rank genes and send the new list to Genes Handling and Clustering.")
+        if run is not None and run.source_key != source_key and run.candidate_key == candidate_key:
+            st.info("The Finder reference changed. Select Apply Finder settings to rank genes in the new selection.")
+        elif run is not None:
+            st.info("Finder inputs changed. Select Apply Finder settings to update the gene list.")
+        else:
+            st.info("Apply Finder settings to rank genes and send the new list to Genes Handling and Clustering.")
         return None, None
     if run.options != options:
-        buttons.button("Undo edits", on_click=restore_options, args=(prefix, run.edits), key="gf_restore")
-        st.info("Unapplied changes · The results, downloads and other tabs still use the last applied settings.")
+        if run.options.count and run.options.count > max_genes:
+            st.info(f"The previous K of {run.options.count:,} exceeds the current limit of {max_genes:,}. "
+                    "The saved ranking is unchanged. Apply the new K to replace it.")
+        else:
+            buttons.button("Undo edits", on_click=restore_options, args=(prefix, run.edits), key="gf_restore")
+            st.info("Unapplied changes · The results, downloads and other tabs still use the last applied settings.")
         with st.expander("Applied settings"):
             st.dataframe(run.settings, hide_index=True, width="stretch")
     elif not options.elbow:
         suggested = run.result.details.get("Elbow K within limit")
-        if suggested and suggested != run.result.details["Applied K"]:
+        if suggested and suggested <= max_genes and suggested != run.result.details["Applied K"]:
             buttons.button("Use suggested K", key="gf_suggest", on_click=_fill_suggestion, args=(prefix, suggested),
                            help=f"Set Top genes (K) to {suggested:,} within the active limit. "
                                 "Select Apply Finder settings to update the results.")
@@ -259,12 +288,12 @@ def _model_tables(panel, model, exports):
 
 def render_gene_set_finder(
     active: CohortData, legacy_root: Path, paths: dict[str, str], exports: dict[str, CsvResult],
-    *, visible: bool = True,
+    *, visible: bool = True, filters: dict | None = None,
 ) -> GeneSelection | None:
     state = st.session_state
-    # Invalidate first. An exception, failed apply, empty input or expired report
-    # must not bring a stale list back on the next tab switch.
-    current = state.pop(_CURRENT, None)
+    # Streamlit may interrupt any UI or session-state call with a new rerun.
+    # An ordinary read must never detach the last applied selection.
+    current = state.get(_CURRENT)
     if not visible and current is None:
         return None
     # A hot reload can leave a cache instance with the old packed layout.
@@ -272,24 +301,55 @@ def render_gene_set_finder(
         state[_SESSION] = FinderCache()
     cache = state[_SESSION]
     run = cache.get(APPLIED_REPORT, defer_ranking=not visible) if current else None
+    if current and run is None:
+        st.sidebar.info("The Finder result expired or was evicted. Open Gene Set Finder and apply the settings again.")
     max_genes = gene_limit(active.expression.shape[1])
-    if run and max(len(run.result.genes), run.options.count or 0) > max_genes:
-        st.sidebar.warning(f"The previous Finder result exceeds the current limit of {max_genes:,} genes. "
-                           "Open Gene Set Finder and apply the settings again.")
-        run = None
-    if run and run.identity != current:
-        run = None
     target_key = cohort_key(active)
+    if run and (run.identity != current or not _compatible_target(run, active, target_key, filters)):
+        run = None
     source = None
-    if visible:
-        run, source = _edit(active, legacy_root, paths, exports, target_key, cache, run, max_genes)
-    elif not _current_hidden(run, active, target_key, legacy_root):
-        return None
-    if run is None:
-        return None
-    selection = run.handoff(active, paths)
-    exports.update(run.exports())
-    state[_CURRENT] = run.identity
+    try:
+        if visible:
+            run, source = _edit(active, legacy_root, paths, exports, target_key, cache, run, max_genes, filters)
+        elif run and not _current_hidden(run, active, legacy_root, filters):
+            run = None
+        elif run and state.get(REFERENCE_PENDING):
+            st.sidebar.info("Open Gene Set Finder to check the changed reference filters before using the list.")
+            return None
+        if run is None:
+            if current and state.get(_CURRENT) == current:
+                state.pop(_CURRENT, None)
+            return None
+        if len(run.result.genes) > max_genes:
+            st.sidebar.warning(f"The applied list exceeds the current limit of {max_genes:,} genes. "
+                               "Narrow the active cohort or apply a smaller selection in Gene Set Finder.")
+            return None
+        selection = run.handoff(active, paths)
+        exports.update(run.exports(active, selection))
+    except Exception:
+        # A failed computation is different from Streamlit's rerun control flow.
+        if current and state.get(_CURRENT) == current:
+            state.pop(_CURRENT, None)
+        raise
+    if run.identity != current:
+        cache.discard(_MODEL)
+        complete = cache.store(APPLIED_REPORT, run)
+        if complete or cache.store(APPLIED_REPORT, run.handoff_only()):
+            state[_CURRENT] = run.identity
+            if not complete:
+                st.warning("Only the gene list and settings fit in the session cache. Download the full report now.")
+        else:
+            state.pop(_CURRENT, None)
+            st.warning("The selection exceeds the session cache limit. Download it before changing views.")
+    if visible and state.get(REFERENCE_PENDING):
+        state.pop(REFERENCE_PENDING, None)
+    if run.target_key != target_key:
+        sent = 0 if selection is None else len(selection.selected)
+        if sent != len(run.result.genes):
+            st.sidebar.warning(f"{sent:,} of {len(run.result.genes):,} applied genes are measured in the active samples.")
+        if visible:
+            st.caption(f"The ranking and report reflect the last Apply. Currently transferring {sent:,} genes "
+                       f"to {active.expression.shape[1]:,} active samples.")
     if run.compact:
         if visible:
             st.warning("Only the last applied gene list and settings are cached. Apply again for the full report.")

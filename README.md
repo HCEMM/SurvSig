@@ -10,12 +10,14 @@
   &nbsp; · &nbsp; 🔬 <a href="https://epigen.hcemm.eu/">About our research group</a>
   &nbsp; · &nbsp; 🤖 <a href="docs/ai-help.md">AI help</a>
 </p>
-<p align="center">Free to use · No registration · Runs in your browser</p>
+<p align="center">Free to use · No registration · Runs in your browser · <a href="CHANGELOG.md">v2.0.0</a></p>
 
 SurvSig helps researchers ask whether a gene signature separates tumor samples into groups and how those groups relate to clinical features and survival. Explore **eight lung tumor datasets** covering SCLC, LCNEC, carcinoids and mixed histologies, or choose from **33 TCGA cancer types**. Start with one gene, bring a gene list or discover a signature in the selected cohort.
 
 ## ✨ What’s new
 
+- 🏷️ **Group samples by annotation.** Use a clinical or molecular label to compare known groups. Switch back to clustering to recover your applied method and advanced settings.
+- 🧩 **Choose a reference for Gene Set Finder.** Rank all measured genes or supply a candidate list. Filter the reference independently or copy your sidebar filters once.
 - 🌐 **Full TCGA PanCancer.** Explore all **10,205 samples across 33 cancer types**. Filter the cohort to work with more genes. The sidebar shows your [current gene limit](#-working-with-pancancer).
 - 📐 **Elbow selection in three tabs.** Use the shape of the ranked curve to choose how many genes to keep in **Gene Set Finder** or where to split samples in **ssGSEA** and **Single Gene**. [Try it with the demo](#-choosing-an-elbow).
 - ⚡ **Faster ssGSEA scoring.** In a local test with 5,000 TCGA samples and 1,200 genes, scoring took **6.22 s**, down from 19.97 s. All 30,000 normalized scores matched. [Benchmark details](docs/performance.md)
@@ -35,7 +37,7 @@ To use your own genes, choose **My list** and paste symbols or upload a TXT, CSV
 
 | Tab | What you can do |
 | --- | --- |
-| 🤖 **Clustering** | Group samples and genes, inspect an annotated heatmap and explore survival by cluster. |
+| 🤖 **Clustering** | Cluster samples or group them by an annotation, inspect a heatmap and explore survival across groups. |
 | 📊 **Statistics** | Test associations with clinical variables, fit Cox models and examine adjusted survival estimates. |
 | 📈 **ssGSEA** | Score gene sets once, then switch between **Compare** and **Survival**. |
 | 🔬 **Single Gene** | Compare expression, inspect gene correlations and explore survival across expression groups. |
@@ -45,6 +47,16 @@ To use your own genes, choose **My list** and paste symbols or upload a TXT, CSV
 | 📖 **Help** | Search the illustrated guide for workflows, methods and troubleshooting. |
 
 Find the study reference beside the dataset selector. Classic KEGG Pathways requires a separate local reference. KEGG Mapper is also available.
+
+### Compare known sample groups
+
+In the NE50 demo, open **Sample clustering → Group samples by** and choose **Annotation**. Select **NAPY** under **Sample annotation**. Check **Group sizes**, then compare the colors in the scatter plot with the groups in the heatmap. Samples marked `(Missing)` stay visible and are excluded from comparisons by that field. Choose **Clustering** to return to the applied clustering settings.
+
+### Find genes in a reference cohort
+
+**Gene Set Finder** starts with the full reference cohort and all measured genes. Use **Finder subtype selection** to narrow the reference. For the same cohort, **Copy sidebar selection** copies the current filters once. Later sidebar edits leave the reference unchanged.
+
+Under **Candidate genes**, choose **Custom list** to restrict the ranking. **Variance filter** starts off. Apply the Finder settings before transferring genes. Changes to the analysis projection or clustering preserve the applied list. If the reference samples, candidates or ranking change, apply the new settings before using the ranking again.
 
 ## 🌐 Working with PanCancer
 
@@ -99,10 +111,14 @@ Select **A** under **Group** to see how three samples with expression data can h
 
 ## 📚 Cite SurvSig
 
+Please cite the original study when using SurvSig. The [citation file](CITATION.cff) includes the complete author list.
+
 Nemes K, et al. [SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms](https://doi.org/10.1016/j.csbj.2025.06.010). *Computational and Structural Biotechnology Journal*. 2025, 27, 2574–2583.
 
-Please also cite the cohort and reference databases you use. Report the filters, endpoint and grouping method. For Elbow, record the applied K or the mode and cutoffs. For a log-rank scan, include the percentile range and step. A saved session may contain sample identifiers. Keep it private.
+**Software authors** · Kolos Nemes and Lőrinc S. Pongor. Report the software version or commit and cite the cohorts and reference databases you use. Record the filters, endpoint and grouping method. For Elbow, record the applied K or the mode and cutoffs. For a log-rank scan, include the percentile range and step. A saved session may contain sample identifiers. Keep it private.
 
 ## 📄 License
 
-See the [repository license](LICENSE) for terms of use, including its non-commercial use and citation requirements.
+Copyright © 2025 Kolos Nemes, Lőrinc S. Pongor and HCEMM.
+
+You may redistribute and modify SurvSig under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 or, at your option, any later version (`GPL-3.0-or-later`). SurvSig is provided without warranty. Third-party software, cohort data and reference databases retain their own terms.

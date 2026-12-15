@@ -12,9 +12,11 @@ import streamlit as st
 from .cache_policy import ML_CACHE_TTL_SECONDS
 from .gene_import import (
     GENE_LIST_FILE_TYPES,
+    MAX_GENE_ENTRIES,
     MAX_GENE_UPLOAD_BYTES,
     MAX_GENE_UPLOAD_MB,
     MAX_GENES,
+    _source as retain_gene_upload,
     clear_gene_upload,
     combine_gene_names,
     group_columns,
@@ -79,11 +81,18 @@ def _reset_uploader(slot):
     clear_gene_upload(slot)
 
 
-def _clear_upload(slot, widget):
-    if st.session_state.get(widget) is None:
+def _upload_changed(slot, widget):
+    uploaded = st.session_state.get(widget)
+    if uploaded is None:
         clear_gene_upload(slot)
         clear_mapping(slot)
         st.session_state.pop(f"_groups:{slot}", None)
+    elif slot == "finder-candidates":
+        # A simultaneous tab switch can skip the uploader for the entire next run.
+        try:
+            retain_gene_upload(uploaded, slot)
+        except ValueError as error:
+            st.error(str(error))
 
 
 def _clear_list():
@@ -327,7 +336,7 @@ def render_gene_input(
     expression: pd.DataFrame, upload: pd.DataFrame | None, grouped: bool | None,
     paths: dict[str, str], exports: dict[str, CsvResult], *,
     allow_manual: bool = True, cache_token: str | None = None, cache_slot: str = "active",
-    visible: bool = True, revision: str = "", preview: bool = True, max_genes: int | None = None,
+    visible: bool = True, revision: str = "", preview: bool = True,
 ) -> GeneSelection:
     """Resolve the current input even on a hidden tab, without rendering its widgets."""
     slot = cache_slot
@@ -336,13 +345,15 @@ def render_gene_input(
     manual_key = "finder_pasted" if finder else _MANUAL
     manual = st.session_state.get(manual_key, "") if allow_manual else ""
     if visible and allow_manual:
-        limit = gene_limit(expression.shape[1]) if max_genes is None else max_genes
+        limit = gene_limit(expression.shape[1])
         if field is None:
+            hint = ("Pasted names and uploaded candidates are combined." if finder
+                    else f"Select up to {limit:,} genes.")
             manual = st.text_area(
                 "Paste candidate genes" if finder else ("Add genes" if upload is not None else "Enter or paste genes"),
                 key=manual_key, persist_state="page", height=110,
                 placeholder=_TEXT_HINT, on_change=_edit_main_text if not finder and upload is None else None,
-                help=f"Select up to {limit:,} genes. Separate names with spaces, commas or line breaks.",
+                help=f"{hint} Separate names with spaces, commas or line breaks.",
             )
         elif manual:
             st.caption("Pasted genes are saved and will be included when grouped input is off.")
@@ -350,7 +361,7 @@ def render_gene_input(
             st.button("Clear candidates" if finder else "Clear gene list", type="tertiary",
                       icon=":material/delete_outline:", on_click=_clear_candidates if finder else _clear_list)
         elif finder:
-            st.info("Paste candidate genes here or upload a list in the sidebar.")
+            st.info("Upload a candidate list or paste gene names above.")
         else:
             st.info(f"Enter or upload up to {limit:,} genes, start the demo or use Gene Set Finder.")
     if field is not None:
@@ -375,8 +386,7 @@ def render_gene_input(
                         input_scope=scope if revision or upload is None else None)
     if visible:
         _review(mapping, slot, reset=reset)
-    result = selection_from_mapping(expression, mapping, paths, exports, cache_token=cache_token,
-                                    finder=finder, max_genes=max_genes)
+    result = selection_from_mapping(expression, mapping, paths, exports, cache_token=cache_token, finder=finder)
     if visible and result.selected is None and mapping.resolved:
         st.warning("No selected genes have measurements in these samples.")
     if visible and preview and result.selected is not None:
@@ -384,21 +394,15 @@ def render_gene_input(
     return result
 
 
-def selection_from_mapping(expression, mapping, paths, exports, *, cache_token, finder=False,
-                           max_genes=None) -> GeneSelection:
+def selection_from_mapping(expression, mapping, paths, exports, *, cache_token, finder=False) -> GeneSelection:
     """Apply the same measured-gene filter and exports to new and restored lists."""
     target = "finder-candidates" if finder else "active"
-    # Aliases share one matrix row. Check even on mapping cache hits, before slicing expression.
-    count = len(set(mapping.resolved.values()))
-    # Candidates can be ranked in a separate reference cohort. Use the active budget.
-    limit = max_genes if finder and max_genes is not None else gene_limit(expression.shape[1])
-    if count > limit:
-        clear_gene_subset(target)
-        if finder:
-            raise ValueError(f"{count:,} candidate genes selected. Choose at most {limit:,} genes "
-                             "for the active sample selection.")
-        raise ValueError(gene_limit_message(expression.shape[1], count))
     if not finder:
+        # Aliases share one matrix row. Count the final selection, even on a cache hit.
+        count = len(set(mapping.resolved.values()))
+        if count > gene_limit(expression.shape[1]):
+            clear_gene_subset(target)
+            raise ValueError(gene_limit_message(expression.shape[1], count))
         _reports(mapping, paths, exports)
     selected = None
     groups = None
@@ -417,27 +421,32 @@ def selection_from_mapping(expression, mapping, paths, exports, *, cache_token, 
     return GeneSelection(mapping, selected, groups)
 
 
-def select_input(data, paths, exports, *, slot, visible, max_genes=None):
+def select_input(data, paths, exports, *, slot, visible):
     demo = slot == "demo"
     finder = slot == "finder-candidates"
-    limit = gene_limit(data.expression.shape[1]) if max_genes is None else max_genes
+    limit = gene_limit(data.expression.shape[1])
     typing = slot == "active" and _my_list_mode(limit) == _PASTE
     uploaded = None
-    if not demo and not typing:
+    if not demo and not typing and (not finder or visible):
         widget = _uploader_key(slot)
-        uploaded = st.sidebar.file_uploader(
+        panel = st if finder else st.sidebar
+        if finder:
+            hint = (f"Use up to {MAX_GENE_ENTRIES:,} entries including repeats across the file and pasted names. "
+                    "The transfer limit applies after ranking.")
+        else:
+            hint = (f"Select up to {limit:,} genes across the file and typed input. "
+                    f"Files and typed lists can contain up to {MAX_GENES:,} distinct names in total.")
+        uploaded = panel.file_uploader(
             "Upload a gene list for Finder" if finder else "Upload your gene list",
             type=GENE_LIST_FILE_TYPES, key=widget, max_upload_size=MAX_GENE_UPLOAD_MB,
-            help=f"Select up to {limit:,} genes across the file and typed input. "
-                 f"Files and typed lists can contain up to {MAX_GENES:,} distinct names in total.",
-            on_change=_clear_upload, args=(slot, widget),
+            help=hint,
+            on_change=_upload_changed, args=(slot, widget),
         )
     try:
         rows, revision = (None, "") if typing else load_gene_upload(uploaded, slot=slot, visible=visible, demo=demo)
         result = render_gene_input(
             data.expression, rows, False if finder else None, paths, exports, allow_manual=slot == "active" or finder,
             cache_slot=slot, cache_token=data.cache_token, revision=revision, visible=visible, preview=False,
-            max_genes=max_genes,
         )
     except ValueError as error:
         # The tab-level handler is invisible when editing from another analysis.

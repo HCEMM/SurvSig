@@ -29,6 +29,9 @@ def reset_options(prefix):
     for key in list(st.session_state):
         if key.startswith(prefix):
             st.session_state.pop(key)
+    if prefix == EXPR:
+        # Removing the key alone leaves an already mounted switch visually on.
+        st.session_state[EXPR + "filter"] = False
     st.session_state.pop("_finder_applied", None)
 
 
@@ -108,8 +111,8 @@ def expression_controls(source, cache, source_key, *, legacy, cross_cohort, max_
     else:
         ranking = _choice(inputs.cell(), "Ranking", _RANKING_METHODS, EXPR + "ranking", ranking)
     seed = _seed(inputs.cell(), EXPR)
-    use = inputs.cell().toggle("Variance filter", value=True, key=EXPR + "filter", persist_state="page")
-    variance_source = "Active cohort"
+    use = inputs.cell().toggle("Variance filter", value=False, key=EXPR + "filter", persist_state="page")
+    variance_source = "Active cohort" if cross_cohort else "Reference cohort"
     if use:
         percentile = inputs.cell().number_input("Variance percentile", 0.01, 99.9, percentile, step=0.01,
                                                 key=EXPR + "percentile", required=True, persist_state="page")

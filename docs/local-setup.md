@@ -103,7 +103,9 @@ Choose your samples first. The sidebar counts every sample remaining after globa
 | 10,000 | 750 |
 | 10,205 | 734 |
 
-You can supply up to 3,000 distinct names across uploaded and typed input. If the mapped list exceeds the current limit, shorten it or adjust the sample filters. SurvSig keeps your input while you make changes. The same matrix limit applies to Finder transfers and restored sessions.
+In **My list**, you can supply up to 3,000 distinct names across uploaded and typed input. If the mapped list exceeds the current limit, shorten it or adjust the sample filters. SurvSig keeps your input while you make changes. The same matrix limit applies to Finder transfers and restored sessions.
+
+In **Gene Set Finder → Candidate genes → Custom list**, the ranking can start from a longer list of up to 100,000 entries including repeats. The limit in the table applies to K and the genes transferred to the analysis. **Finder subtype selection** controls the reference independently. **Copy sidebar selection** copies the current subtype filters once when the cohorts match.
 
 Above 2,000 selected samples or 1,000 selected genes, the analysis tab shows a warning that calculations and plots may take longer. The warning leaves the selection unchanged.
 

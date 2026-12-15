@@ -1,10 +1,13 @@
 """Small, shared presentation helpers for the Streamlit workspace."""
 
+from datetime import date
 from functools import lru_cache
 from html import escape
 from pathlib import Path
 
 import streamlit as st
+
+PRIVACY_URL = "https://www.hcemm.eu/cookies-privacy-policy/"
 
 
 @lru_cache(maxsize=12)
@@ -25,13 +28,26 @@ def render_shell() -> None:
         link="https://epigen.hcemm.eu/", icon_image="style_items/favicon.svg",
     )
     # Dismiss locally, without rerunning the analyses or setting a tracking cookie.
-    st.html("""
+    st.html(f"""
         <input type="checkbox" class="checkbox-cb" aria-label="Accept cookies" id="checkbox-cb">
         <aside class="cookie-bar" aria-label="Cookies">
           <span>We use cookies to enhance your browsing experience.
-          <a href="https://www.hcemm.eu/cookies-privacy-policy/" target="_blank" rel="noopener">Privacy Policy</a></span>
+          <a href="{PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a></span>
           <label for="checkbox-cb" class="close-cb">Accept</label>
         </aside>
+    """)
+
+
+def render_footer() -> None:
+    st.html(f"""
+        <footer class="ss-footer">
+          <span>© {date.today().year} SurvSig</span>
+          <span aria-hidden="true">•</span>
+          <span>HCEMM Cancer Genom Core Group</span>
+          <span aria-hidden="true">—</span>
+          <span>Designed by Kolos Nemes</span>
+          <a href="{PRIVACY_URL}" target="_blank" rel="noopener noreferrer">Privacy</a>
+        </footer>
     """)
 
 

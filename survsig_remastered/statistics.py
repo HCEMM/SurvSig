@@ -63,13 +63,16 @@ def _samples(panel, data, labels, values, excluded):
     with panel.expander("Samples and exclusions", key="statistics_samples", on_change="rerun") as box:
         if not box.open:
             return
-        st.write(f"{len(data.annotations):,} selected · {len(labels):,} clustered · "
+        status = "grouped" if labels.attrs.get("sample_annotation") else "clustered"
+        st.write(f"{len(data.annotations):,} selected · {len(labels):,} {status} · "
                  f"{values.count():,} with {values.name}")
         st.caption("Missing values are excluded separately for each variable. Survival data are optional here. "
                    "Check whether repeated samples belong to the same patient before interpreting tests.")
         totals = values.groupby(labels, sort=False).agg(["size", "count"])
+        if annotation := labels.attrs.get("sample_annotation"):
+            totals.index.name = annotation
         totals["Missing"] = totals["size"] - totals["count"]
-        st.dataframe(totals.rename(columns={"size": "Clustered", "count": "Observed"}), width="stretch")
+        st.dataframe(totals.rename(columns={"size": status.capitalize(), "count": "Observed"}), width="stretch")
         for reason in dict.fromkeys(excluded.values()):
             st.caption(reason + " · " + ", ".join(k for k, v in excluded.items() if v == reason))
 
@@ -85,12 +88,12 @@ def _choose_variable(table_key, fields, field_key):
     st.session_state[table_key] = {"selection": {"rows": [position]}}
 
 
-def _overview(overview, scope):
+def _overview(overview, scope, *, noun="cluster"):
     fields = overview.Variable.to_list()
     field_key = "statistics_variable_" + scope
     table_key = "statistics_rows_" + scope
     st.subheader("Clinical overview", anchor=False)
-    st.caption(f"Select a row to compare clusters below. Global BH correction · "
+    st.caption(f"Select a row to compare {noun}s below. Global BH correction · "
                f"{overview.p.notna().sum()} tests across {len(fields)} variables.")
     frame = overview.copy()
     frame["Source"] = frame.Variable.map(origin)
@@ -102,17 +105,17 @@ def _overview(overview, scope):
         on_select=partial(_choose_row, table_key, fields, field_key),
         selection_mode="single-row", key=table_key,
     )
-    return st.selectbox("Compare clusters by", fields, key=field_key, persist_state="page",
+    return st.selectbox(f"Compare {noun}s by", fields, key=field_key, persist_state="page",
                         on_change=_choose_variable, args=(table_key, fields, field_key))
 
 
 @st.fragment
-def _extra_tables(table, detail):
+def _extra_tables(table, detail, *, noun="cluster"):
     if detail is not None:
         count = detail.pairwise.p.notna().sum()
         with st.expander(f"Pairwise comparisons · {count} tests", on_change="rerun", key="statistics_pairs") as box:
             if box.open:
-                st.caption("Exploratory · BH correction across testable cluster pairs for this variable only.")
+                st.caption(f"Exploratory · BH correction across testable {noun} pairs for this variable only.")
                 st.dataframe(detail.pairwise, width="stretch", hide_index=True, column_config=_NUMBERS)
                 metric = st.segmented_control("Pairwise matrix", ["p", "BH p"], default="BH p",
                                               required=True, key="statistics_matrix")
@@ -139,6 +142,9 @@ def _annotation_order(labels):
     _, style = st.session_state.get("_clustering_heatmap_render", (None, None))
     if hasattr(style, "order"):
         order = style.order.columns.order
+        if labels.attrs.get("sample_annotation"):
+            # Missing groups remain on the heatmap but not in clinical tests.
+            order = order[order.isin(labels.index)]
         if len(order) == len(labels) and order.is_unique and order.isin(labels.index).all():
             return labels.reindex(order)
     return labels.iloc[labels.factorize(sort=False)[0].argsort(kind="stable")]
@@ -153,10 +159,12 @@ def _associations(data, labels, palette, exports, *, active, finder):
     if not active and session.current is None:
         return
     base, source, raw = session.inputs(data, labels)
+    annotation = labels.attrs.get("sample_annotation")
+    noun = "group" if annotation else "cluster"
     if not active:
         restored = session.restore(source)
         if restored is not None:
-            export_associations(exports, *restored, cohort=data.cohort, finder=finder)
+            export_associations(exports, *restored, cohort=data.cohort, finder=finder, annotation=annotation)
         return
     session.current = None
     features, excluded = session.features(source, raw)
@@ -174,7 +182,7 @@ def _associations(data, labels, palette, exports, *, active, finder):
     if finder in fields:
         st.warning(f"{finder} · {finder_note(exports, data.cohort, finder)}")
     key, (overview, table) = session.overview(base, features[fields], labels, options)
-    name = _overview(overview, fingerprint(scope, tuple(fields)).hex()[:16])
+    name = _overview(overview, fingerprint(scope, tuple(fields)).hex()[:16], noun=noun)
     values = features[name]
     _samples(sample_panel, data, labels, values, excluded)
     row = overview.loc[overview.Variable == name].iloc[0]
@@ -191,7 +199,8 @@ def _associations(data, labels, palette, exports, *, active, finder):
     ):
         detail_key, detail = session.detail(base, values, labels, options)
     session.current = source, key, detail_key, name
-    export_associations(exports, overview, table, name, detail, options, cohort=data.cohort, finder=finder)
+    export_associations(exports, overview, table, name, detail, options, cohort=data.cohort, finder=finder,
+                        annotation=annotation)
     from .statistics_clinical_extra import render_clinical_extra
     from .statistics_plots import render_annotation_overview, render_association_plots
 
@@ -202,7 +211,7 @@ def _associations(data, labels, palette, exports, *, active, finder):
         st.caption(f"Pairwise BH correction · {detail.pairwise.p.notna().sum()} tests for {name}." +
                    (" Positive rank-biserial values favor higher observations in A." if name == "Age" else ""))
     render_clinical_extra(overview, labels, categorical, palette, name, detail)
-    _extra_tables(table, detail)
+    _extra_tables(table, detail, noun=noun)
     if not categorical.empty:
         ordered = _annotation_order(labels)
         render_annotation_overview(ordered, categorical, palette)
@@ -212,6 +221,7 @@ def render_statistics(data, results, exports, *, active):
     from .analysis_tabs import _analysis_errors
 
     labels = sample_labels(results.samples, data)
+    annotation = labels.attrs.get("sample_annotation")
     if labels.nunique() < 2:
         st.session_state.pop(_SESSION, None)
         if "_statistics_cox" in st.session_state:
@@ -221,15 +231,24 @@ def render_statistics(data, results, exports, *, active):
             from .statistics_plots import render_annotation_overview
 
             analysis_heading("Statistics", f"**{data.cohort}** · {len(data.annotations):,} selected samples in sidebar order")
-            st.info("Cluster comparisons and Cox regression need at least two sample clusters. "
-                    "You can explore the selected samples in Annotation overview now.")
+            if annotation:
+                st.info(f"Comparisons and Cox regression require two observed groups in {annotation}. "
+                        "Choose a different annotation or broaden the subtype filter.")
+            else:
+                st.info("Cluster comparisons and Cox regression need at least two sample clusters. "
+                        "You can explore the selected samples in Annotation overview now.")
             render_annotation_overview(None, partial(standalone_annotations, data.annotations, _sources(data)), {})
         return
     view = None
     palette = cluster_palette(labels, axis="sample") if active else {}
     if active:
-        tools = analysis_heading("Statistics", f"**{data.cohort}** · {len(labels):,} clustered samples · "
-                                 f"{len(palette)} sample clusters", actions=True)
+        summary = (f"{len(labels):,} samples · {len(palette)} groups by {annotation}" if annotation else
+                   f"{len(labels):,} clustered samples · {len(palette)} sample clusters")
+        tools = analysis_heading("Statistics", f"**{data.cohort}** · {summary}", actions=True)
+        if annotation:
+            missing = len(results.samples) - len(labels)
+            st.caption(f"{annotation} defines the groups and is excluded from the other variables." +
+                       (f" {missing:,} samples without this annotation are excluded." if missing else ""))
         with st.container(key="statistics-result-switch"):
             view = st.segmented_control("Statistics view", [_CLINICAL, _COX], default=_CLINICAL, required=True,
                                         width="stretch", label_visibility="collapsed",
@@ -243,7 +262,8 @@ def render_statistics(data, results, exports, *, active):
             render_statistics_cox(data, labels, palette, exports, active=view == _COX,
                                   exploratory=finder == f"{data.endpoint} Status (event)")
     if active:
-        rows = [(label, name, exports[name]) for key, label in _DOWNLOADS.items()
+        rows = [("Joint group test" if annotation and key == "cox_global_test" else label, name, exports[name])
+                for key, label in _DOWNLOADS.items()
                 if key.startswith("cox_") == (view == _COX) and (name := f"statistics_{key}.csv") in exports]
         if rows:
             with tools:

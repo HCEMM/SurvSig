@@ -89,7 +89,7 @@ def main() -> None:
 
     wait_for_landing(landing_animation)
 
-    from survsig_remastered.ui import render_shell
+    from survsig_remastered.ui import render_footer, render_shell
 
     from survsig_remastered.analysis_tabs import render_analysis_tabs
     from survsig_remastered.help_view import render_help
@@ -124,11 +124,18 @@ def main() -> None:
         st.error(f"Cannot load the selection. {exc}")
         filtered = None
     gene_source = render_gene_source()
-    if filtered is None:
+    if filtered is None or not len(filtered.expression.columns):
         render_session(legacy_root)
-        for key in ("_finder_applied", "_statistics_session", "_statistics_cox", "_export_samples",
-                    "_prepared_clustering", "_active_survival_report", "result_scope"):
+        # An empty target pauses the handoff. The reference and applied
+        # list are independent of this temporary sidebar selection.
+        if gene_source != "finder":
+            st.session_state.pop("_finder_applied", None)
+        for key in ("_statistics_session", "_statistics_cox", "_export_samples", "_clustering_input",
+                    "_genes_overview", "_prepared_clustering", "_active_survival_report", "result_scope"):
             st.session_state.pop(key, None)
+        if filtered is not None:
+            st.warning("No samples match the global subtype selection.")
+        render_footer()
         return
 
     # Outcome changes invalidate KM, Cox and supervised selections through their
@@ -138,14 +145,8 @@ def main() -> None:
         st.session_state["result_scope"] = result_scope
         st.session_state["session_id"] = uuid4()
 
-    if not len(filtered.expression.columns):
-        render_session(legacy_root)
-        for key in ("_finder_applied", "_statistics_session", "_statistics_cox"):
-            st.session_state.pop(key, None)
-        st.warning("No samples match the global subtype selection.")
-        return
-
     render_analysis_tabs(tabs, filtered, legacy_root, gene_source, filters=filters, report_workload=report_workload)
+    render_footer()
 
 
 if __name__ == "__main__":

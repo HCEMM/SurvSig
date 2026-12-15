@@ -39,18 +39,26 @@ def _slice(expression, positions):
         return expression.iloc[:, positions]
 
 
-def tcga_subset(root, data, tumors, samples, *, preview):
+def _saved_slice(identity, *, reference):
+    """A copied sidebar selection may share its unchanged matrix in this session."""
+    for key in (("_filtered_reference", "_filtered_active") if reference else ("_filtered_active",)):
+        saved = st.session_state.get(key)
+        if saved is not None and saved[0] == identity and monotonic() - saved[1] < ML_CACHE_TTL_SECONDS:
+            if reference and key == "_filtered_active":
+                st.session_state["_filtered_reference"] = saved
+            return saved[2]
+    return None
+
+
+def tcga_subset(root, data, tumors, samples, *, preview, reference=False):
     from .cohort_cache import selected_tcga_expression
 
-    key = "_filtered_active"
+    key = "_filtered_reference" if reference else "_filtered_active"
     identity = ("tcga-shards", data.cache_token, tumors, tuple(samples))
-    saved = None if preview else st.session_state.get(key)
-    if saved is not None and saved[0] == identity and monotonic() - saved[1] < ML_CACHE_TTL_SECONDS:
-        matrix = saved[2]
-    else:
+    matrix = None if preview else _saved_slice(identity, reference=reference)
+    if matrix is None:
         if not preview:
             st.session_state.pop(key, None)
-        del saved
         matrix = selected_tcga_expression(root, data, samples)
         if not preview:
             st.session_state[key] = identity, monotonic(), matrix
@@ -72,14 +80,12 @@ def filtered_cohort(data: CohortData, selected, mode: str, *, reference=False, s
         st.session_state.pop(key, None)
         return data.for_samples(samples)
     identity = (data.cohort, data.cache_token, tuple(samples))
-    saved = st.session_state.get(key)
-    if (saved is None or saved[0] != identity or monotonic() - saved[1] >= ML_CACHE_TTL_SECONDS
-            or not source.index.equals(saved[2].index)):
+    matrix = _saved_slice(identity, reference=reference)
+    if matrix is None or not source.index.equals(matrix.index):
         st.session_state.pop(key, None)
-        del saved
-        saved = identity, monotonic(), _slice(source, positions)
-        st.session_state[key] = saved
+        matrix = _slice(source, positions)
+        st.session_state[key] = identity, monotonic(), matrix
     # Survival fields can change without any change to the expression matrix.
-    return CohortData(data.cohort, saved[2], data.annotations.loc[samples],
+    return CohortData(data.cohort, matrix, data.annotations.loc[samples],
                       data.survival.loc[samples[samples.isin(data.survival.index)]], data.endpoint,
                       data.subtype_fields, data.cache_token)

@@ -31,7 +31,13 @@ def _check(condition: bool, message="Invalid clustering settings in this session
 
 
 def _settings(axis):
-    return None if axis is None else {key: getattr(axis, key) for key in _SETTINGS}
+    if axis is None:
+        return None
+    settings = {key: getattr(axis, key) for key in _SETTINGS}
+    # Keep ordinary sample and gene axes byte-compatible with existing v1 records.
+    if getattr(axis, "annotation", None) is not None:
+        settings["annotation"] = axis.annotation
+    return settings
 
 
 def record(*, seed, z_clustering, z_heatmap, uploaded, cluster_genes, samples, genes):
@@ -96,9 +102,18 @@ class _Fields:
 
 
 def _axis_controls(settings, shape, *, gene, uploaded, assigned, seed):
-    _check(isinstance(settings, dict) and settings.keys() == set(_SETTINGS))
+    _check(isinstance(settings, dict))
+    annotated = "annotation" in settings
+    expected = set(_SETTINGS)
+    if annotated:
+        expected.add("annotation")
+        field = settings["annotation"]
+        _check(not gene and isinstance(field, str) and field.strip() and field.isprintable(),
+               "Invalid sample grouping annotation.")
+    _check(settings.keys() == expected)
     reduction, dimensions, method, count, reduction_params, params = (settings[k] for k in _SETTINGS)
     _check(reduction in embedding_method_options(shape, gene=gene))
+    _check(not annotated or reduction != CONSENSUS_NMF)
     _check(type(dimensions) is int and dimensions in (2, 3))
     controls = {"opt_dm_genes" if gene else "opt_dm": reduction}
     if reduction in ("Correlation", CONSENSUS_NMF):
@@ -122,9 +137,9 @@ def _axis_controls(settings, shape, *, gene, uploaded, assigned, seed):
             fields.parameters["learning_rate"] = 50
     restored = render_embedding_parameters(None, reduction, shape, dimensions, gene=gene, replay=fields)
     _check(restored == reduction_params)
-    if uploaded or reduction == CONSENSUS_NMF:
+    if annotated or uploaded or reduction == CONSENSUS_NMF:
         _check(method is None and params == {})
-        if uploaded:
+        if annotated or uploaded:
             _check(count is None)
         else:
             _check(type(count) is int and count in consensus_cluster_counts(shape))
@@ -155,6 +170,11 @@ def _axis_controls(settings, shape, *, gene, uploaded, assigned, seed):
     return controls
 
 
+def sample_controls(settings, shape):
+    """Replay the applied sample controls when switching between grouping modes."""
+    return _axis_controls(_settings(settings), shape, gene=False, uploaded=False, assigned=False, seed=42)
+
+
 def _validate_axis(axis, *, gene, active, uploaded):
     _check(type(axis) is dict and axis.keys() == {"ids", "settings", "assignments"})
     ids, rows = axis["ids"], axis["assignments"]
@@ -168,15 +188,16 @@ def _validate_axis(axis, *, gene, active, uploaded):
     if gene and len(ids) < 8:
         _check(uploaded and axis["settings"] is None)
     else:
-        _check(axis["settings"] is not None)
+        _check(isinstance(axis["settings"], dict))
     if not rows:
         _check(not uploaded)
         return
     _check(len(rows) == len(ids), "Incomplete saved cluster assignments.")
+    annotated = not gene and "annotation" in axis["settings"]
     for row in rows:
         _check(type(row) is list and len(row) == 2 and all(type(x) is str and x.strip() for x in row),
                "Invalid saved cluster label.")
-        if not uploaded:
+        if not uploaded and not annotated:
             pattern = r"G(?:0|[1-9][0-9]{0,8})" if gene else r"S(?:0|[1-9][0-9]{0,8})"
             _check(re.fullmatch(pattern, row[1]) and int(row[1][1:]) <= len(ids), "Invalid saved cluster label.")
     _check({row[0] for row in rows} == set(ids), "Saved labels do not match clustering IDs.")
@@ -218,8 +239,17 @@ def clear() -> None:
 
 def restore(payload: dict, *, reuse: bool) -> None:
     """Install applied controls before widgets, staging labels for a second input check."""
+    from .sample_grouping import ANNOTATION_KEY, ANNOTATION_MODE, CLUSTER_MODE, GROUP_MODE_KEY
+
     shape, axes = _controls(payload)
     clear()
+    field = payload["samples"]["settings"].get("annotation")
+    st.session_state.pop("_sample_mode_settings", None)
+    st.session_state[GROUP_MODE_KEY] = ANNOTATION_MODE if field else CLUSTER_MODE
+    if field:
+        st.session_state[ANNOTATION_KEY] = field
+    else:
+        st.session_state.pop(ANNOTATION_KEY, None)
     st.session_state.update({
         "clustering_seed": payload["seed"], "z_score_toggle_clustering": payload["z_clustering"],
         "z_score_toggle_heatmap_heatmap": payload["z_heatmap"], "gene_clust_chb": payload["cluster_genes"],
@@ -234,6 +264,8 @@ def restore(payload: dict, *, reuse: bool) -> None:
 
 def begin(revision, sample_ids, gene_ids, uploaded_groups, seed):
     """Bind the saved records to exactly this input. Any subsequent input edit drops the binding."""
+    from .sample_grouping import ANNOTATION_MODE, GROUP_MODE_KEY
+
     state = st.session_state
     pending = state.pop(_PENDING, None)
     if pending:
@@ -260,7 +292,7 @@ def begin(revision, sample_ids, gene_ids, uploaded_groups, seed):
     data = saved["payload"]
     # Heatmap scaling only matters if it changes eligibility (e.g. constant
     # rows). Keep the actual input axes, including their order, in the binding.
-    binding = (revision[:-1], tuple(sample_ids), tuple(gene_ids), seed, state.get("_clustering_input"),
+    binding = (revision[:-2], tuple(sample_ids), tuple(gene_ids), state.get("_clustering_input"),
                bool(state.get("_restored_genes")))
     if saved["revision"] is None:
         valid = (data["seed"] == seed and (data["z_clustering"], data["z_heatmap"]) == revision[-2:]
@@ -276,6 +308,15 @@ def begin(revision, sample_ids, gene_ids, uploaded_groups, seed):
         saved["revision"] = binding
     if saved["revision"] != binding or data["uploaded"] != (uploaded_groups is not None):
         state.pop(_RESTORED)
+        return
+
+    # Each grouping mode remembers its own seed and scaling. Never reuse labels
+    # under different fit settings, but allow a return to the original mode.
+    saved["paused"] = data["seed"] != seed or data["z_clustering"] != revision[-2]
+    saved_annotation = "annotation" in data["samples"]["settings"]
+    current_annotation = state.get(GROUP_MODE_KEY) == ANNOTATION_MODE
+    if saved["paused"] and saved_annotation == current_annotation:
+        state.pop(_RESTORED)
 
 
 def assignments(name, settings, *, active=True):
@@ -284,10 +325,15 @@ def assignments(name, settings, *, active=True):
     if not saved:
         return None
     axis = saved["payload"][name]
+    # Annotation memberships always come from the current cohort, never an upload.
+    if name == "samples" and (getattr(settings, "annotation", None) or "annotation" in axis["settings"]):
+        return None
     if not axis["assignments"] or name in saved.get("changed", ()):
         return None
     if not active or _settings(settings) != axis["settings"]:
         saved.setdefault("changed", set()).add(name)
+        return None
+    if saved.get("paused"):
         return None
     # The assignment order is significant for heatmaps, colors and downstream displays.
     if name not in saved:

@@ -37,6 +37,7 @@ from .plot_download import (
     render_plot_downloads,
 )
 from .results_export import CsvResult, DeferredCsvResult
+from .sample_grouping import ANNOTATION_MODE, MISSING_GROUP, grouping_controls, remember_settings
 from .scatter_settings import marker_traces, scatter_menu, style_scatter
 from .ui import sidebar_section
 
@@ -52,6 +53,7 @@ class ClusterResults:
     gene_clusters_active: bool = False
     seed: int = 42
     exclusions: dict[str, str] = field(default_factory=dict)
+    sample_annotation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,7 @@ class AxisSettings:
     reduction_parameters: dict
     cluster_parameters: dict
     consensus_colors: tuple[str, ...] = ()
+    annotation: str | None = None
 
 
 def validate_uploaded_groups(groups: pd.DataFrame, selected_genes: pd.Index) -> pd.Series:
@@ -118,11 +121,12 @@ def _cached_plot(key, revision, render, *, scatter=False):
 
 
 @st.fragment
-def _show_scatter(scatter, options, subject, colors, pdf, *, is_3d=False):
+def _show_scatter(scatter, options, subject, colors, pdf, *, is_3d=False, annotation=None):
     """Keep 3D camera frames in the live preview and freeze just the static export."""
     import plotly.graph_objects as go
 
     figure, auto_size = scatter
+    title = f"Samples by {annotation}" if annotation else f"{subject.capitalize()} clusters"
     preview = st.container()
     with st.container(horizontal=True, vertical_alignment="center"):
         style = scatter_menu(subject)
@@ -135,7 +139,7 @@ def _show_scatter(scatter, options, subject, colors, pdf, *, is_3d=False):
             traces = [dict(trace.to_plotly_json(), type="scatter") for trace in traces]
         export = go.Figure(data=traces, layout=figure.layout)
         export.update_layout(
-            title=dict(text=f"{subject.capitalize()} clusters", x=0, xanchor="left"),
+            title=dict(text=title, x=0, xanchor="left"),
             margin_t=55,
         )
         export.layout.updatemenus = ()
@@ -151,19 +155,19 @@ def _show_scatter(scatter, options, subject, colors, pdf, *, is_3d=False):
         render_plot_downloads(files, key=f"scatter-{dimension}:{subject}", render_on_download=downloads)
     preview.plotly_chart(
         figure, key=f"cluster_scatter_{dimension}:{subject}",
-        alt=f"{subject.capitalize()} clusters in {dimension.upper()}", **options,
+        alt=f"{title} in {dimension.upper()}", **options,
     )
 
 
-def _show_cluster_scatter(panel, embedding, labels, names, subject, colors, filename):
+def _show_cluster_scatter(panel, embedding, labels, names, subject, colors, filename, *, annotation=None):
     is_3d = embedding.shape[1] == 3
     key = f"_cluster_scatter_{'3d' if is_3d else '2d'}:{subject}"
-    revision = _plot_fingerprint(embedding), tuple(labels), tuple(names)
+    revision = _plot_fingerprint(embedding), tuple(labels), tuple(names), annotation
     if use_static(len(embedding)):
         from .static_cluster_scatter import show_static_scatter
 
         with panel:
-            show_static_scatter(key, revision, embedding, labels, subject, colors, filename)
+            show_static_scatter(key, revision, embedding, labels, subject, colors, filename, annotation=annotation)
         return
 
     def draw(target):
@@ -176,7 +180,7 @@ def _show_cluster_scatter(panel, embedding, labels, names, subject, colors, file
 
     scatter, options = _cached_plot(key, revision, draw, scatter=True)
     with panel:
-        _show_scatter(scatter, options, subject, colors, filename, is_3d=is_3d)
+        _show_scatter(scatter, options, subject, colors, filename, is_3d=is_3d, annotation=annotation)
 
 
 def _cluster_table(names, labels):
@@ -220,7 +224,7 @@ def _figure(panel, key, title, caption):
 
 def _show_side_plot(
     embedding, method, dimensions, labels, names, *, gene, paired, panels, palette,
-    paths, user_id, exports, matrix_revision, grouping, active,
+    paths, user_id, exports, matrix_revision, grouping, active, annotation=None,
 ) -> None:
     if embedding is None or not len(embedding) or dimensions not in (2, 3):
         return
@@ -231,13 +235,17 @@ def _show_side_plot(
     # The other tabs use cluster assignments and CSVs, never the interactive view.
     if not active:
         return
+    title = f"Samples by {annotation}" if annotation else f"{subject.capitalize()} clusters"
+    if annotation:
+        grouping = f"{len(palette)} annotation groups"
     panel = _figure(
-        _plot_panel(panels, paired, gene=gene), subject, f"{subject.capitalize()} clusters",
+        _plot_panel(panels, paired, gene=gene), subject, title,
         _axis_caption(len(names), method, dimensions, grouping, gene=gene),
     )
     if method != "Correlation":
         filename = f"{subject}_clustering_3d.pdf" if dimensions == 3 else paths[f"{subject}_scatter_2d"]
-        _show_cluster_scatter(panel, embedding, labels.reindex(names).to_numpy(), names, subject, palette, filename)
+        _show_cluster_scatter(panel, embedding, labels.reindex(names).to_numpy(), names, subject, palette,
+                              filename, annotation=annotation)
     else:
         from .correlation_heatmap import show_correlation_heatmap
 
@@ -324,7 +332,7 @@ def _prune_side_outputs(
 
 def _show_cluster_plots(
     paths: dict[str, str], survival_rows: pd.DataFrame, exports: dict[str, CsvResult], *,
-    matrix, sample_palette, endpoint, z_heatmap, active, filtered_ids, **settings,
+    matrix, sample_palette, endpoint, z_heatmap, active, filtered_ids, sample_annotation=None, **settings,
 ) -> None:
     from .heatmap_settings import show_expression_heatmap
     from .sample_processing import finder_note, sample_summary
@@ -357,9 +365,14 @@ def _show_cluster_plots(
     heatmap_exports, download_pdf, download_survival_pdf = show_expression_heatmap(
         toolbar=toolbar, matrix=matrix, sample_palette=sample_palette, survival=survival_rows, active=active,
         output_files=tuple(paths[key] for key in ("heatmap_png", "heatmap_pdf", "survival_png", "survival_pdf")),
-        **settings,
+        sample_annotation=sample_annotation, **settings,
     )
     for key, table in heatmap_exports.items():
+        if key == "annotations" and sample_annotation:
+            # The plot removes the duplicate color strip. Preserve the source
+            # values (including missing codes) alongside the normalized group.
+            table = table.copy(deep=False)
+            table[sample_annotation] = settings["annotations"][sample_annotation]
         exports[paths[key]] = CsvResult(table, index=key == "annotations")
     if not active:
         return
@@ -373,16 +386,23 @@ def _show_cluster_plots(
         frames["gene_exclusions"] = pd.DataFrame({
             "Stage": "Sample", "Entry": missing, "Reason": "No measurements for selected genes",
         })
-    counts = {"Selected samples": len(filtered_ids), "Clustered samples": matrix.shape[1],
+    counts = {"Selected samples": len(filtered_ids),
+              ("Plotted samples" if sample_annotation else "Clustered samples"): matrix.shape[1],
               f"Valid {endpoint} endpoints": len(rows)}
+    if sample_annotation:
+        counts[f"Annotated for {sample_annotation}"] = int((settings["samples"] != MISSING_GROUP).sum())
+        counts[f"Eligible for {endpoint}"] = counts.pop(f"Valid {endpoint} endpoints")
     sample_summary("clustering", counts, lambda: _cluster_samples(frames, filtered_ids).table)
     if download_pdf is None or not Path(paths["heatmap_png"]).is_file():
+        if sample_annotation and reports is not None:
+            render_survival_summary_rows(reports, annotation=sample_annotation)
         return
     genes, samples = matrix.shape
     scale = "Z-score" if z_heatmap else "Unscaled"
     heading = heatmap.container(gap=None)
     heading.subheader("Expression heatmap", anchor=False)
-    heading.caption(f"{genes:,} genes · {samples:,} samples · {scale}")
+    split = f" · Split by {sample_annotation}" if sample_annotation else ""
+    heading.caption(f"{genes:,} genes · {samples:,} samples · {scale}{split}")
     heatmap.image(display_preview(paths["heatmap_png"]), width="stretch")
     with toolbar:
         render_plot_downloads(
@@ -397,28 +417,35 @@ def _show_cluster_plots(
         from .heatmap_settings import show_cluster_survival
 
         caption = _survival_caption(samples, len(rows), int(rows["Status"].sum()))
+        if sample_annotation:
+            caption = (f"By {sample_annotation} · {len(rows):,} of {samples:,} eligible samples · "
+                       f"{int(rows['Status'].sum()):,} events")
         with _figure(survival, "survival", title, caption):
             show_cluster_survival(
                 paths["survival_png"], paths["survival_pdf"], download_survival_pdf, sample_palette=sample_palette,
             )
         if reports is not None:
-            render_survival_summary_rows(reports)
+            render_survival_summary_rows(reports, annotation=sample_annotation)
     else:
         survival.subheader(title, anchor=False)
-        survival.info("Insufficient data for a survival comparison between clusters.")
+        survival.info("Insufficient data for a survival comparison between groups.")
 
 
-def _axis_settings(panel, shape, *, gene=False, uploaded=False) -> AxisSettings:
+def _axis_settings(panel, shape, *, gene=False, uploaded=False, annotation=None, pending_annotation=False) -> AxisSettings:
     from .embedding_parameters import render_embedding_parameters
     from .legacy_clustering import render_clustering_parameters
 
-    reduction, dimensions = reduction_controls(panel, shape, gene=gene)
+    projection_only = bool(annotation) or pending_annotation
+    reduction, dimensions = reduction_controls(panel, shape, gene=gene, annotation=projection_only)
     if reduction == CONSENSUS_NMF:
         method = None
         count = panel.select_slider(
             "Number of clusters", consensus_cluster_counts(shape),
             value=2, key="nmf_num_clust",
         )
+    elif projection_only:
+        panel.caption("Reduction changes the view only. Groups follow the annotation.")
+        method, count = None, None
     elif uploaded:
         panel.caption("Groups from the selected gene list")
         method, count = None, None
@@ -427,6 +454,9 @@ def _axis_settings(panel, shape, *, gene=False, uploaded=False) -> AxisSettings:
 
     form_key = "gene_clustering_advanced" if gene else "sample_clustering_advanced"
     apply_label = "Apply gene settings" if gene else "Apply sample settings"
+    if projection_only:
+        form_key = "sample_annotation_advanced"
+        apply_label = "Apply projection settings"
     form = panel.form(form_key, border=False, enter_to_submit=False)
     if reduction == NO_REDUCTION:
         form.caption("The CSV includes all expression features. Clustering and the plot use the original SurvSig projection.")
@@ -443,7 +473,7 @@ def _axis_settings(panel, shape, *, gene=False, uploaded=False) -> AxisSettings:
         colors = bottom, middle, top
     form.caption("Plots, exports and saved sessions use the last applied settings.")
     form.form_submit_button(apply_label, type="primary", width="stretch")
-    return AxisSettings(reduction, dimensions, method, count, reduction_parameters, cluster_parameters, colors)
+    return AxisSettings(reduction, dimensions, method, count, reduction_parameters, cluster_parameters, colors, annotation)
 
 
 def _fit_axis(settings, matrix, nmf, seed, path, exports, *, gene=False, uploaded_groups=None, saved=None):
@@ -531,8 +561,11 @@ def render_clustering(
     cluster_session.begin(prepared.revision, sample_ids, gene_ids, uploaded_groups, seed)
     sample_panel = controls.expander("Sample clustering")
     gene_panel = controls.expander("Gene clustering")
-    sample_settings = _axis_settings(sample_panel, selected.shape)
-    saved_samples = cluster_session.assignments("samples", sample_settings)
+    mode, field_name, annotated = grouping_controls(sample_panel, annotation)
+    pending_annotation = mode == ANNOTATION_MODE and annotated is None
+    sample_settings = _axis_settings(
+        sample_panel, selected.shape, annotation=field_name, pending_annotation=pending_annotation,
+    )
     heading = st.container(key="cluster-heading", horizontal=True, horizontal_alignment="distribute",
                            vertical_alignment="center")
     gene_choices = gene_panel.container()
@@ -562,6 +595,13 @@ def render_clustering(
         use_gene_clusters = False
         gene_panel.info("Gene clustering requires at least 8 genes.")
 
+    if pending_annotation:
+        # Streamlit discards widgets skipped on a rerun. Mount both axes above,
+        # but never fit or export groups when a filter leaves no valid split.
+        st.info("Choose a varying sample annotation under Sample clustering or switch back to Clustering.")
+        return ClusterResults(exclusions=prepared.exclusions)
+    remember_settings(sample_settings, selected.shape)
+    saved_samples = cluster_session.assignments("samples", sample_settings) if annotated is None else None
     saved_genes = cluster_session.assignments("genes", gene_settings, active=use_gene_clusters)
     if gene_settings is not None:
         gene_embedding, gene_table = _fit_axis(
@@ -587,7 +627,7 @@ def render_clustering(
             gene_dimensions = 2 if gene_settings.reduction == "Correlation" else gene_embedding.shape[1]
             gene_scatter = gene_settings.reduction != "Correlation" and gene_dimensions in (2, 3)
             show_gene_plot = gene_choices.toggle(
-                "Show plot", value=True, key="plot_chb" if gene_scatter else "plot_chb2",
+                "Show plot", value=True, key="plot_chb" if gene_scatter else "plot_chb2", persist_state="page",
             )
         export_genes = gene_table
         heatmap_genes = genes["Cluster"]
@@ -613,14 +653,20 @@ def render_clustering(
         else:
             consensus, samples = _fit_consensus(sample_settings, prepared.nmf, sample_ids)
     else:
+        # A projection failure must not invalidate known annotation memberships.
+        membership = saved_samples
+        if annotated is not None:
+            membership = annotated.rename_axis("Samples").reset_index().sort_values("Cluster", kind="stable")
         embedding, samples = _fit_axis(
             sample_settings, selected, prepared.nmf.T if method == "NMF" else None,
-            seed, paths["sample_embedding"], exports, saved=saved_samples,
+            seed, paths["sample_embedding"], exports, saved=membership,
         )
         if embedding is not None and method != "Correlation":
             dimensions = embedding.shape[1]
     if samples is not None:
         samples = samples.set_index("Samples")
+        if field_name:
+            samples.attrs["sample_annotation"] = field_name
     samples_available = samples is not None and not samples.empty
     sample_failure = gene_failure = None
     if not samples_available or (method != CONSENSUS_NMF and embedding is None):
@@ -663,7 +709,9 @@ def render_clustering(
     scope = f"{cohort} · {views.cancer_type}" if views.cancer_type else cohort
     summary.caption(
         f"**{scope}** · {len(sample_ids):,} samples · {len(gene_ids):,} genes · "
-        f"{len(sample_palette):,} sample cluster{'s' if len(sample_palette) != 1 else ''} · {grouping}"
+        + (f"{len(sample_palette):,} groups by {field_name}" if field_name
+           else f"{len(sample_palette):,} sample cluster{'s' if len(sample_palette) != 1 else ''}")
+        + f" · {grouping}"
     )
     details = heading.container(width="content", key="cluster-context")
     details.caption(f":material/tune: Seed {seed} · {_scaling_caption(z_clustering, z_heatmap)}")
@@ -677,7 +725,7 @@ def render_clustering(
     if (sample_palette and not sample_scatter) or (gene_palette and not (show_gene_plot and gene_scatter)):
         with st.container(horizontal=True):
             if not sample_scatter:
-                cluster_color_menu("sample", sample_palette, label="Sample cluster colors")
+                cluster_color_menu("sample", sample_palette, label="Sample group colors" if field_name else "Sample cluster colors")
             if not (show_gene_plot and gene_scatter):
                 cluster_color_menu("gene", gene_palette, label="Gene cluster colors")
     # Reserve the first row for the heatmap and survival, independently of
@@ -718,9 +766,11 @@ def render_clustering(
                     gene=False, paired=show_gene_plot, panels=scatter_panels, palette=sample_palette,
                     paths=paths, user_id=user_id, exports=exports,
                     matrix_revision=(prepared.revision, sample_settings.reduction_parameters.get("method")),
-                    grouping=sample_settings.cluster_method, active=active,
+                    grouping=sample_settings.cluster_method, active=active, annotation=field_name,
                 )
         survival_rows = clinical.loc[clinical.index.isin(labels.index)].assign(Cluster=labels)
+        if field_name:
+            survival_rows.loc[survival_rows.Cluster == MISSING_GROUP, "Cluster"] = pd.NA
         exports[paths["cluster_survival"]] = CsvResult(survival_rows)
         with previews:
             _show_cluster_plots(
@@ -728,6 +778,7 @@ def render_clustering(
                 active=active, filtered_ids=tuple(views.annotations.index),
                 annotations=annotation, user_id=user_id, cohort=cohort, endpoint=context.get("endpoint"),
                 sample_palette=sample_palette, gene_palette=gene_palette, z_heatmap=z_heatmap,
+                sample_annotation=field_name,
                 cancer_type=views.cancer_type, matrix_revision=prepared.revision,
             )
-    return ClusterResults(selected, samples, genes, gene_clusters_active, seed, prepared.exclusions)
+    return ClusterResults(selected, samples, genes, gene_clusters_active, seed, prepared.exclusions, field_name)

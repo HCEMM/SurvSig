@@ -57,6 +57,6 @@ Include a localhost command, an expected result and one automated test.
 Leave the original dashboard unchanged and flag any assumptions for review.
 ```
 
-**Check before sharing.** Run `python -m pytest -q`. Review the [license](../LICENSE) for research use, citation and redistribution requirements. Verify that only intended source files and synthetic examples appear in your Git changes.
+**Check before sharing.** Run `python -m pytest -q`. Review the [GPL terms](../LICENSE) before redistributing code. See [CITATION.cff](../CITATION.cff) for the suggested citation. Verify that only intended source files and synthetic examples appear in your Git changes.
 
 [Back to SurvSig](../README.md)

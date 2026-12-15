@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from functools import partial
+from json import dumps
 from pathlib import Path
 from pickle import loads
 from uuid import uuid4
@@ -49,9 +50,10 @@ def label_key(source, field):
     return fingerprint(field, tuple(labels.index), tuple(labels.astype("string").fillna("")))
 
 
-def _settings(options, source, active, result, run_id, candidates):
+def _settings(options, source, active, result, run_id, candidates, reference_filters):
     settings = {
         "Run": run_id, "Version": "finder-v1", "Reference": source.cohort,
+        "Reference filters": dumps(reference_filters or {}, ensure_ascii=False),
         "Reference samples": source.expression.shape[1], "Ranking samples": len(result.samples),
         "Eligible input rows": len(source.expression), "Active cohort": active.cohort,
         "Active samples": active.expression.shape[1], "Transferred": len(result.genes),
@@ -121,7 +123,9 @@ class AppliedFinder:
 
     def handoff_only(self):
         """Retain the applied list, never a partial or out-of-date ranking."""
-        minimal = FinderResult(pd.DataFrame(), self.result.genes, pd.Index([]))
+        # Keep the clinical ranking axis for the overlap check on later sidebar changes.
+        samples = self.result.samples if self.options.clinical else pd.Index([])
+        minimal = FinderResult(pd.DataFrame(), self.result.genes, samples)
         return replace(self, compact=True, result=minimal, candidates=None, model_result=None,
                        packed_ranking=None, has_exclusions=False)
 
@@ -133,15 +137,26 @@ class AppliedFinder:
             active.expression, genes, token=active.cache_token, complete=False,
             directory=Path(paths["uploaded_gene_clusters"]).parent,
         )
-        if not selected.index.equals(genes):
-            raise ValueError("Expression availability changed. Apply Finder settings again.")
-        return GeneSelection(self.mapping, selected)
+        return None if selected.empty else GeneSelection(self.mapping, selected)
 
-    def exports(self):
+    def exports(self, active=None, selection=None):
         table = self.result.table
-        files = {"finder_settings.csv": CsvResult(self.settings, index=False)}
-        if not self.result.genes.empty:
-            files["gene_list.csv"] = CsvResult(self.result.genes.to_series(), index=False, header=False)
+        settings = self.settings
+        genes = self.result.genes
+        if active is not None:
+            genes = selection.selected.index if selection is not None else pd.Index([])
+            settings = settings.assign(**{
+                "Current active samples": active.expression.shape[1],
+                "Current transfer limit": gene_limit(active.expression.shape[1]),
+                "Current transferred": len(genes),
+            })
+            if self.options.clinical and self.basis == active.cohort:
+                # Only expose the count. The ranking and analysis samples can be disjoint.
+                overlap = self.result.samples.isin(selection.selected.columns).sum() if selection is not None else 0
+                settings["Overlapping ranking samples"] = int(overlap)
+        files = {"finder_settings.csv": CsvResult(settings, index=False)}
+        if not genes.empty:
+            files["gene_list.csv"] = CsvResult(genes.to_series(), index=False, header=False)
         if self.compact:
             return files
         ranking = (DeferredCsvResult(partial(loads, self.packed_ranking), index=False)
@@ -158,7 +173,7 @@ class AppliedFinder:
 
 
 def apply_finder(source, active, options, cache, source_key, target_key, *, labels=None,
-                 candidate_key=None, candidates=None, edits=None):
+                 candidate_key=None, candidates=None, edits=None, reference_filters=None):
     """Calculate once and project onto the active matrix without storing an expression copy."""
     from .finder_expression import expression_result, project_result
 
@@ -194,7 +209,7 @@ def apply_finder(source, active, options, cache, source_key, target_key, *, labe
     return AppliedFinder(
         identity, source_key, target_key, source.cohort, source.cache_token, labels,
         candidate_key, options, edits or {}, result,
-        _settings(options, source, active, result, identity, candidates),
+        _settings(options, source, active, result, identity, candidates, reference_filters),
         exact_finder_result(result.genes, active.expression.index), candidates, model_result=model_result,
         has_exclusions=not result.table.Selected.all(),
     )

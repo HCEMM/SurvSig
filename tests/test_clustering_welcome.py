@@ -213,7 +213,7 @@ def test_welcome_depends_on_genes_not_sample_count(source, monkeypatch, tmp_path
         get_session_id=lambda: "test", naming=lambda _: [str(tmp_path / str(i)) for i in range(66)]
     ))
     monkeypatch.setattr(analysis_tabs, "legacy_views", lambda data: None)
-    monkeypatch.setattr(analysis_tabs, "_gene_selection", lambda *args: selection)
+    monkeypatch.setattr(analysis_tabs, "_gene_selection", lambda *args, **kwargs: selection)
     monkeypatch.setattr(analysis_tabs, "_discard_stale_clustering_outputs", lambda *args, **kwargs: None)
     monkeypatch.setattr(analysis_tabs, "render_overview", lambda *args, **kwargs: None)
     monkeypatch.setattr(analysis_tabs, "render_result_download", lambda *args, **kwargs: None)

@@ -14,12 +14,17 @@ def consensus_cluster_counts(shape: tuple[int, int]) -> tuple[int, ...]:
     return tuple(range(2, min(15, *shape) + 1))
 
 
-def reduction_controls(panel, shape: tuple[int, int], *, gene: bool = False) -> tuple[str, int]:
+def reduction_controls(panel, shape: tuple[int, int], *, gene: bool = False, annotation=False) -> tuple[str, int]:
     options = embedding_method_options(shape, gene=gene)
+    if annotation:
+        options = tuple(option for option in options if option != CONSENSUS_NMF)
+    key = "opt_dm_genes" if gene else "opt_dm"
+    if key in st.session_state and st.session_state[key] not in options:
+        del st.session_state[key]
     dimension_toggle = panel.empty()
     method = panel.selectbox(
         "Reduction", options, index=options.index("UMAP") if "UMAP" in options else 0,
-        key="opt_dm_genes" if gene else "opt_dm",
+        key=key,
     )
     if method in ("Correlation", CONSENSUS_NMF):
         return method, 2

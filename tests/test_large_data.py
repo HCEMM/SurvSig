@@ -28,20 +28,39 @@ def test_matrix_budget_uses_all_selected_samples_and_rounds_down(monkeypatch, sa
         check_gene_count(samples, allowed + 1)
 
 
-def _selection():
+def _selection(samples=5001):
     import pandas as pd
     import streamlit as st
     from survsig_remastered.cohort import CohortData
     from survsig_remastered.selection import render_global_subtypes
 
-    ids = pd.Index([f"S{i}" for i in range(5001)])
+    ids = pd.Index([f"S{i}" for i in range(samples)])
     data = CohortData(
         "George-SCLC", pd.DataFrame([range(len(ids))], index=["G"], columns=ids),
-        pd.DataFrame({"Subtype": ["A"]*5000 + ["B"]}, index=ids),
+        pd.DataFrame({"Subtype": ["A"] * (samples - 1) + ["B"]}, index=ids),
         pd.DataFrame({"Time": [4], "Status": [1]}, index=ids[:1]), "OS", ("Subtype",), "test",
     )
     result = render_global_subtypes(data, (data.cohort, (), False))
     st.session_state["selected_ids"] = None if result is None else list(result.expression)
+
+
+@pytest.mark.parametrize("samples,allowed", [
+    (81, 3000), (2500, 3000), (2501, 2998), (5000, 1500), (10_205, 734),
+])
+def test_sidebar_explains_the_gene_limit_for_all_selected_samples(monkeypatch, samples, allowed):
+    monkeypatch.delenv(LIMIT_ENV, raising=False)
+    app = AppTest.from_function(_selection, args=(samples,), default_timeout=20).run()
+    assert not app.exception
+    caption = app.sidebar.caption[-1]
+    assert f"{allowed:,} genes" in caption.value and f"{samples:,} samples" in caption.value
+    assert "3,000 genes" in caption.help and "2,500 samples" in caption.help
+    assert "5,000 samples" in caption.help and "1,500 genes" in caption.help
+    assert "7.5 million" in caption.help and "without survival data" in caption.help
+    # Only the first sample in A has a survival record. B still counts.
+    app.multiselect[0].select("B").run()
+    assert not app.exception
+    assert "3,000 genes" in app.sidebar.caption[-1].value
+    assert app.sidebar.caption[-1].value.endswith("1 sample")
 
 
 def test_admission_counts_all_selected_samples_and_recovers_on_filter(monkeypatch):

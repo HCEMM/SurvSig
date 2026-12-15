@@ -3,10 +3,11 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from hashlib import sha256
 from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from stat import S_ISREG
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, BinaryIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
@@ -18,28 +19,28 @@ SURVSIG_DOI = "10.1016/j.csbj.2025.06.010"
 
 _DESCRIPTIONS = {
     "files": "Index of the current result archive and SurvSig publication DOI.",
-    "SurvSig_session": "Session file for restoring the selected cohort, filters, genes and clusters.",
+    "SurvSig_session": "Session file for restoring the selected cohort, filters, genes and group assignments.",
     "analysis_settings": "Applied gene processing, Finder, association and enrichment details by source and record.",
-    "samples": "Filtered samples, heatmap tracks, sample clusters, survival data and exclusion reasons.",
+    "samples": "Filtered samples, heatmap tracks, sample groups, survival data and exclusion reasons.",
     "gene_samples": "Single Gene survival and comparison inputs with independent eligibility flags.",
-    "statistics_contingency": "Observed and expected category counts and standardized residuals by cluster.",
+    "statistics_contingency": "Observed and expected category counts and standardized residuals by sample group.",
     "clustering_settings": "Applied sample and gene settings, filters, seed and software versions.",
     "expression": "Gene expression matrix used in the heatmap, with the selected scaling.",
     "nmf_expression": "Nonnegative matrix prepared for NMF.",
     "annotations": "Sample annotations for the expression heatmap.",
     "sample_embedding": "Sample coordinates or input features when reduction is disabled.",
     "gene_embedding": "Gene coordinates or input features when reduction is disabled.",
-    "sample_clusters": "Sample labels assigned by Clustering.",
+    "sample_clusters": "Sample groups defined by clustering or the selected annotation.",
     "gene_clusters": "Gene labels used for the heatmap and downstream analyses.",
     "uploaded_gene_clusters": "Gene group assignments from the input list.",
-    "cluster_colors": "Colors assigned to sample clusters.",
+    "cluster_colors": "Colors assigned to sample groups.",
     "annotation_colors": "Colors assigned to expression heatmap annotations.",
     "sample_correlation_colors": "Colors used on the sample correlation heatmap.",
     "gene_correlation_colors": "Colors used on the gene correlation heatmap.",
     "nmf_consensus": "Consensus matrix from repeated NMF clustering.",
-    "cluster_survival": "Survival times, event indicators and sample clusters.",
-    "survival_summary": "Kaplan–Meier estimates by sample cluster.",
-    "survival_pairwise": "Pairwise log-rank comparisons of sample clusters.",
+    "cluster_survival": "Survival times, event indicators and sample groups.",
+    "survival_summary": "Kaplan–Meier estimates by sample group.",
+    "survival_pairwise": "Pairwise log-rank comparisons of sample groups.",
     "final_gene_list": "Genes retained after clustering preprocessing.",
     "gene_list": "Selected gene symbols before clustering exclusions.",
     "gene_mapping": "Input identifiers, resolved gene symbols and decisions.",
@@ -58,17 +59,17 @@ _DESCRIPTIONS = {
     "finder_model_metrics": "Performance measures for the fitted clinical classifier.",
     "finder_confusion_matrix": "Observed versus predicted classes for the clinical classifier.",
     "statistics_overview": "Global associations, effect sizes and adjusted p-values by variable.",
-    "statistics_table1": "Clinical characteristics and missing values by cluster.",
+    "statistics_table1": "Clinical characteristics and missing values by sample group.",
     "statistics_associations": "Selected variable, test settings and numbers of tests.",
-    "statistics_pairwise": "Pairwise cluster comparisons for the selected variable.",
+    "statistics_pairwise": "Pairwise comparisons of sample groups for the selected variable.",
     "statistics_pairwise_p": "Matrix of raw pairwise p-values.",
     "statistics_pairwise_bh": "Matrix of BH-adjusted pairwise p-values.",
-    "statistics_counts": "Observed counts by cluster and category.",
+    "statistics_counts": "Observed counts by sample group and category.",
     "statistics_expected": "Expected counts under independence.",
-    "statistics_residuals": "Standardized residuals by cluster and category.",
+    "statistics_residuals": "Standardized residuals by sample group and category.",
     "statistics_cox_estimates": "Hazard ratios and confidence intervals for model contrasts.",
     "statistics_cox_models": "Cox model summaries and minimum category size.",
-    "statistics_cox_global_test": "Joint test of the sample cluster term.",
+    "statistics_cox_global_test": "Joint test of the sample group term.",
     "statistics_cox_samples": "Cox sample inclusion and reasons for exclusion.",
     "statistics_cox_ph_tests": "Tests of the proportional hazards assumption.",
     "statistics_cox_scaled_schoenfeld": "Scaled Schoenfeld residuals for Cox diagnostics.",
@@ -100,7 +101,7 @@ def _file_index(filenames, paths):
         if filename == "ssgsea/ssgsea_scores.csv":
             description = "Wide NES scores and available survival and comparison data with separate eligibility flags."
         elif filename == "statistics/statistics_cox_models.csv":
-            description = "Cox model summaries and the global sample cluster test where applicable."
+            description = "Cox model summaries and the global sample group test where applicable."
         if not description and role.startswith(("gene_", "ssgsea_")):
             description = _ANALYSIS_TABLES.get(role.partition("_")[2])
         if role.startswith("ontology_"):
@@ -135,7 +136,31 @@ class DeferredCsvResult:
         return self.factory()
 
 
-def _result_manifest(directory: Path) -> tuple:
+_FILES_CHANGED = "The result files changed. Download the latest results again."
+
+
+@dataclass(frozen=True)
+class _LegacyCsv:
+    path: Path
+    revision: tuple[int, ...]
+    digest: bytes
+
+
+def _stream_legacy_csv(path: Path, member: BinaryIO | None = None) -> bytes:
+    """Hash the exact chunks sent to the ZIP, even if a writer later restores the original file."""
+    digest = sha256()
+    try:
+        with path.open("rb") as source:
+            while chunk := source.read(1024 * 1024):
+                digest.update(chunk)
+                if member is not None:
+                    member.write(chunk)
+    except (FileNotFoundError, IsADirectoryError, NotADirectoryError) as error:
+        raise RuntimeError(_FILES_CHANGED) from error
+    return digest.digest()
+
+
+def _result_manifest(directory: Path) -> tuple[_LegacyCsv, ...]:
     if not directory.is_dir():
         return ()
     files = []
@@ -148,7 +173,7 @@ def _result_manifest(directory: Path) -> tuple:
             continue
         if S_ISREG(info.st_mode) and info.st_size > 0:
             identity = info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
-            files.append((path, identity))
+            files.append(_LegacyCsv(path, identity, _stream_legacy_csv(path)))
     return tuple(files)
 
 
@@ -162,8 +187,8 @@ def build_result_zip(
     """Write result tables to the ZIP in chunks, without an intermediate CSV file."""
     current = _result_manifest(directory) if directory is not None else ()
     if manifest is not None and current != manifest:
-        raise RuntimeError("The result files changed. Download the latest results again.")
-    sources = {path.name: path for path, _ in current}
+        raise RuntimeError(_FILES_CHANGED)
+    sources = {item.path.name: item for item in current}
     if tables:
         if standard or modules is not None:
             from .export_tables import section, standard_tables, table_roles
@@ -189,8 +214,10 @@ def build_result_zip(
     with ZipFile(result, "w", compression=ZIP_DEFLATED, compresslevel=3) as archive:
         try:
             for name, source in sorted(sources.items()):
-                if isinstance(source, Path):
-                    archive.write(source, arcname=name)
+                if isinstance(source, _LegacyCsv):
+                    with archive.open(name, "w", force_zip64=True) as member:
+                        if _stream_legacy_csv(source.path, member) != source.digest:
+                            raise RuntimeError(_FILES_CHANGED)
                 elif isinstance(source, bytes):
                     archive.writestr(name, source)
                 else:
@@ -198,9 +225,9 @@ def build_result_zip(
                         with TextIOWrapper(member, encoding="utf-8", newline="") as csv:
                             source.table.to_csv(csv, index=source.index, header=source.header)
         except FileNotFoundError as error:
-            raise RuntimeError("The result files changed. Download the latest results again.") from error
+            raise RuntimeError(_FILES_CHANGED) from error
     if directory is not None and current != _result_manifest(directory):
-        raise RuntimeError("The result files changed. Download the latest results again.")
+        raise RuntimeError(_FILES_CHANGED)
     return result.getvalue()
 
 
@@ -249,7 +276,7 @@ def _export_options(user_id, tables, paths):
     snapshot = session_download()
     if snapshot is not None and not panel.checkbox(
         "Include session file", value=True, key="export_session",
-        help="Includes gene and sample IDs and cluster assignments even when a result section is unchecked.",
+        help="Includes gene and sample IDs and group assignments even when a result section is unchecked.",
     ):
         snapshot = None
     _register_download(panel, user_id, tables, paths, standard=standard, modules=modules,

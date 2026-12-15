@@ -80,15 +80,16 @@ def _render(points, labels, colors, style, title, *, fmt="png", preview=False):
 
 
 @st.fragment
-def show_static_scatter(key, revision, embedding, labels, subject, colors, filename):
+def show_static_scatter(key, revision, embedding, labels, subject, colors, filename, *, annotation=None):
     dimensions = embedding.shape[1]
+    title = f"Samples by {annotation}" if annotation else f"{subject.capitalize()} clusters"
     preview = st.container()
     with st.container(horizontal=True, vertical_alignment="center"):
         style = scatter_menu(subject, static_dimensions=dimensions)
         cluster_color_menu(subject, colors)
         # Freeze the visible coordinates, colors and camera for deferred downloads.
         render = partial(_render, np.array(embedding, copy=True), tuple(map(str, labels)),
-                         dict(colors), style, f"{subject.capitalize()} clusters")
+                         dict(colors), style, title)
         formats = ("png", "pdf", "svg") if dimensions == 3 else ("png", "pdf")
         render_plot_downloads(
             {f"Download {fmt.upper()}": Path(filename).with_suffix("." + fmt) for fmt in formats},
@@ -101,7 +102,7 @@ def show_static_scatter(key, revision, embedding, labels, subject, colors, filen
     if cached is None or cached[0] != identity or monotonic() - cached[3] >= ML_CACHE_TTL_SECONDS:
         cached = identity, render(preview=True), None, monotonic()
         st.session_state[key] = cached
-    preview.image(cached[1], width="stretch", alt=f"{subject.capitalize()} clusters in {dimensions}D")
+    preview.image(cached[1], width="stretch", alt=f"{title} in {dimensions}D")
     caption = f"Static {dimensions}D view · all {len(embedding):,} points."
     if dimensions == 3:
         caption += " Adjust the camera under Plot advanced settings."

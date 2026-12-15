@@ -38,6 +38,7 @@ class ClusterSurvivalPlot:
     p_position: str = "Top right"
     hr_position: str = "Top right"
     show_axis_ticks: bool = True
+    sample_group_label: str | None = None
 
 
 def _read_columns(path, names):
@@ -329,7 +330,7 @@ def _draw_statistics(axis, annotation, p_position, hr_position):
 
 def _figure(size, groups, colors, ticks, curves, annotation, time_unit, endpoint=None,
             curve_width=1.8, censor_size=DEFAULT_CENSOR_SIZE, p_position="Top right", hr_position="Top right",
-            show_axis_ticks=True):
+            show_axis_ticks=True, sample_group_label=None):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
     from matplotlib.ticker import FormatStrFormatter, FuncFormatter
@@ -341,8 +342,18 @@ def _figure(size, groups, colors, ticks, curves, annotation, time_unit, endpoint
     left = 73.5 / points
     if endpoint:
         left = (152 if "Intermediate" in groups else 90) / points
+    elif sample_group_label:
+        # A subtype name can be much wider than S1 on the risk table.
+        from matplotlib.font_manager import FontProperties
+
+        renderer = figure.canvas.get_renderer()
+        font = FontProperties(size=18)
+        longest = max(renderer.get_text_width_height_descent(g, font, False)[0] for g in groups)
+        left = max(left, min(0.42, (60 + longest * 72 / figure.dpi) / points))
     width = 1 - left - 10 / points
     title = "Group" if endpoint else "Cluster"
+    if sample_group_label:
+        title = sample_group_label if len(sample_group_label) <= 14 else "Group"
     # Keep the original legend proportions relative to the main plot.
     legend_rows = _legend(figure, groups, colors, left + width / 2, title,
                           line_width=1.6 * (curve_width / 1.8), mark_size=5 * (censor_size / DEFAULT_CENSOR_SIZE))
@@ -513,6 +524,7 @@ def _write_survival_figure(plot, output, *, size, image_format, **save_options) 
             size, plot.groups, dict(zip(plot.groups, plot.colors, strict=True)),
             plot.ticks, plot.curves, plot.annotation, plot.time_unit, plot.endpoint,
             plot.curve_width, plot.censor_size, plot.p_position, plot.hr_position, plot.show_axis_ticks,
+            plot.sample_group_label,
         ).savefig(output, format=image_format, **save_options)
 
 

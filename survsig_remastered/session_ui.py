@@ -115,6 +115,7 @@ def _describe(panel, checked):
         from .clustering_record import _software
 
         changed = sorted({name for axis in ("samples", "genes") if clusters[axis]["assignments"]
+                          and not (clusters[axis]["settings"] or {}).get("annotation")
                           for name, version in assignment_versions(document["software"], axis).items()
                           if version != _software()[name]})
         if changed:
@@ -123,6 +124,10 @@ def _describe(panel, checked):
         for axis in ("samples", "genes"):
             part = clusters[axis]
             methods = part["settings"] or {}
+            if field := methods.get("annotation"):
+                panel.text(f"Samples · {methods['reduction']} · Annotation · {field}")
+                panel.caption("Groups are read from the current cohort when you restore.")
+                continue
             algorithm = "Uploaded labels" if axis == "genes" and clusters["uploaded"] and clusters["cluster_genes"] else (
                 methods.get("cluster_method") or "")
             method = " + ".join(filter(None, (methods.get("reduction"), algorithm)))
@@ -172,7 +177,7 @@ def _session_controls(root, snapshot, issue):
         st.download_button("Save session", data=snapshot, file_name=(stem or "SurvSig_session") + ".json",
                            mime="application/json", icon=":material/download:", on_click="ignore",
                            key="save_session", width="stretch")
-        st.caption("Saves the cohort, filters, genes, applied clustering settings and labels, including sample IDs.")
+        st.caption("Saves the cohort, filters, genes, grouping settings and labels, including sample IDs.")
     elif issue:
         st.warning(issue)
     else:

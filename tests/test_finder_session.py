@@ -55,7 +55,7 @@ paths = {k: str(Path(st.session_state.folder) / (k + ".csv")) for k in [
     "uploaded_gene_clusters", "not_dictionary_genes", "not_dataset_genes", "corrected_genes"]}
 exports = {}
 opened = st.toggle("Open", value=True, key="opened")
-selection = render_gene_set_finder(data, Path.home() / "SurvSig", paths, exports, visible=opened)
+selection = render_gene_set_finder(data, Path(st.session_state.folder), paths, exports, visible=opened)
 st.session_state.returned = None if selection is None else selection.selected
 st.session_state.exported = exports
 """, default_timeout=20)
@@ -119,12 +119,12 @@ def test_explicit_run_and_hidden_reuse(tmp_path, monkeypatch):
 
 def test_finder_limits_follow_active_samples_across_reference_and_mode_changes(tmp_path, monkeypatch, symbol_dictionary):
     from dataclasses import replace
-    from survsig_remastered import gene_set_finder
+    from survsig_remastered import finder_reference
 
     reference = replace(cohort(), expression=pd.DataFrame(
         np.arange(3000 * 12.).reshape(3000, 12), index=[f"G{i}" for i in range(3000)],
     ))
-    monkeypatch.setattr(gene_set_finder, "cached_cohort", lambda *args: reference)
+    monkeypatch.setattr(finder_reference, "cached_cohort", lambda *args: reference)
     app = panel(tmp_path)
     x = pd.DataFrame(np.ones((4, 10000)), index=reference.expression.index[:4])
     active = replace(cohort(), cohort="TCGA", expression=x, annotations=pd.DataFrame(index=x.columns),
@@ -146,8 +146,10 @@ def test_finder_limits_follow_active_samples_across_reference_and_mode_changes(t
     assert app.number_input(key="gf:clin:k").max == 750
     app.selectbox(key="gf_candidates").select("Custom list").run()
     app.text_area(key="finder_pasted").set_value(" ".join(reference.expression.index[:751])).run()
-    assert not app.exception and any("750" in item.value for item in app.error)
-    assert app.session_state.returned is None and not app.session_state.exported
+    assert not app.exception and not app.error
+    assert len(app.session_state.exported["finder_candidates_mapping.csv"].table) == 751
+    assert app.number_input(key="gf:clin:k").max == 750
+    assert app.session_state.returned is None
 
 
 def test_cached_finder_cannot_hand_off_over_limit_genes(tmp_path, monkeypatch):
@@ -260,6 +262,29 @@ def test_optional_model_failure_does_not_detach_genes(tmp_path, monkeypatch):
     pd.testing.assert_frame_equal(app.session_state.returned, chosen)
 
 
+def test_variance_filter_defaults_off_and_preserves_explicit_choice_until_reset(tmp_path):
+    app = panel(tmp_path)
+    assert app.toggle(key="gf:expr:filter").value is False
+    assert all(field.key != "gf:expr:percentile" for field in app.number_input)
+    app.button(key="gf_apply").click().run()
+    settings = app.session_state.exported["finder_settings.csv"].table.iloc[0]
+    assert settings["Variance percentile"] == settings["Variance source"] == "Off"
+    assert len(app.session_state.returned) == settings["Applied K"] == 2
+    app.toggle(key="gf:expr:filter").set_value(True).run()
+    assert app.session_state.returned is None and not app.session_state.exported
+    assert app.number_input(key="gf:expr:percentile").value == 95.0
+    app.button(key="gf_apply").click().run()
+    app.toggle(key="opened").set_value(False).run()
+    app.toggle(key="opened").set_value(True).run()
+    assert app.toggle(key="gf:expr:filter").value is True
+    assert len(app.session_state.returned) == 1
+    app.button(key="gf_reset").click().run()
+    assert app.toggle(key="gf:expr:filter").value is False
+    assert app.toggle(key="gf:expr:filter").proto.set_value
+    assert all(field.key != "gf:expr:percentile" for field in app.number_input)
+    assert app.session_state.returned is None and not app.session_state.exported
+
+
 def test_pending_edits_reset_filter_and_expiry(tmp_path, monkeypatch):
     app = panel(tmp_path)
     app.selectbox(key="gf:expr:method").select(core.SD).run()
@@ -272,6 +297,7 @@ def test_pending_edits_reset_filter_and_expiry(tmp_path, monkeypatch):
     app.button(key="gf_reset").click().run()
     assert app.session_state.returned is None
     assert app.selectbox(key="gf:expr:method").value == "SVD"
+    app.toggle(key="gf:expr:filter").set_value(True).run()
     app.button(key="gf_apply").click().run()
     assert len(app.session_state.returned) == 1
     app.text_input(key="finder_search").set_value("not-a-gene").run()
@@ -411,3 +437,73 @@ def test_candidate_holdout_keeps_unmeasured_columns_until_split(tmp_path, symbol
     after = app.session_state.exported["finder_ranking.csv"].table
     pd.testing.assert_frame_equal(before[["Gene", "Score", "N"]], after[["Gene", "Score", "N"]])
     assert app.session_state.exported["finder_settings.csv"].table["Reference samples"][0] == 12
+
+
+def test_current_handoff_reports_only_measured_genes_and_real_clinical_overlap(tmp_path):
+    from dataclasses import replace
+    from survsig_remastered.finder_session import apply_finder
+    from survsig_remastered.statistics_session import finder_outcome
+
+    data = cohort()
+    run = apply_finder(
+        data, data, core.FinderOptions(method=core.CONTINUOUS, field="NE", groups=("A", "B"), count=3),
+        core.FinderCache(), core.cohort_key(data), core.cohort_key(data),
+    )
+    paths = {"uploaded_gene_clusters": str(tmp_path / "groups.csv")}
+    held = data.for_samples(data.expression.columns.difference(run.result.samples))
+    reduced = held.expression.copy()
+    reduced.loc[run.result.genes[0]] = np.nan
+    active = replace(held, expression=reduced)
+    for record in (run, run.handoff_only()):
+        result = record.handoff(active, paths)
+        exports = record.exports(active, result)
+        assert list(exports["gene_list.csv"].table) == list(run.result.genes[1:])
+        assert exports["finder_settings.csv"].table["Current transferred"].iat[0] == 2
+        assert finder_outcome(exports, active) == ""
+        all_files = record.exports(data, record.handoff(data, paths))
+        assert list(all_files["gene_list.csv"].table) == list(run.result.genes)
+        assert finder_outcome(all_files, data) == "NE"
+
+
+def test_changed_variance_scope_cannot_reach_export_on_tab_switch(tmp_path):
+    app = panel(tmp_path)
+    app.button(key="gf_apply").click().run()
+    assert "gene_list.csv" in app.session_state.exported
+    app.toggle(key="gf:expr:filter").set_value(True)
+    app.toggle(key="opened").set_value(False).run()
+    assert not app.exception and not app.session_state.exported
+    assert app.session_state.returned is None
+    app.toggle(key="opened").set_value(True).run()
+    assert app.toggle(key="gf:expr:filter").value and app.session_state.returned is None
+
+
+def test_changed_clinical_groups_cannot_reach_export_on_tab_switch(tmp_path):
+    app = panel(tmp_path)
+    app.session_state["gf_mode"] = "Clinical groups"
+    app.run()
+    app.selectbox(key="gf:clin:method").select(core.CONTINUOUS).run()
+    app.button(key="gf_apply").click().run()
+    assert "gene_list.csv" in app.session_state.exported
+    app.multiselect(key="gf:clin:groups:NE").set_value(["A"])
+    app.toggle(key="opened").set_value(False).run()
+    assert not app.exception and not app.session_state.exported
+    assert app.session_state.returned is None
+
+
+def test_replaced_candidates_on_tab_switch_do_not_export_old_list(tmp_path, symbol_dictionary):
+    app = panel(tmp_path)
+    data = cohort()
+    data.expression.index = pd.Index(["TP53", "RB1", "ASCL1", "NEUROD1"])
+    app.session_state.source = data
+    app.selectbox(key="gf_candidates").select("Custom list").run()
+    app.file_uploader(key="maker_uploader").upload("one.csv", b"Gene\nASCL1\nNEUROD1\n", "text/csv").run()
+    app.selectbox(key="gf:expr:method").select(core.SD).run()
+    app.button(key="gf_apply").click().run()
+    assert "gene_list.csv" in app.session_state.exported
+    app.file_uploader(key="maker_uploader").set_value(("two.csv", b"Gene\nTP53\nRB1\n", "text/csv"))
+    app.toggle(key="opened").set_value(False).run()
+    assert not app.exception and not app.session_state.exported
+    assert app.session_state.returned is None
+    app.toggle(key="opened").set_value(True).run()
+    assert app.session_state.returned is None
+    assert app.session_state.exported["finder_candidates_mapping.csv"].table.Symbol.tolist() == ["TP53", "RB1"]

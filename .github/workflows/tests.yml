@@ -1,0 +1,46 @@
+name: SurvSig synthetic tests
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONNOUSERSITE: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      MPLBACKEND: Agg
+      NUMBA_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-tested.txt
+      - name: Install tested dependencies
+        run: |
+          python -m pip install -r requirements-tested.txt
+          python -m pip check
+      - name: Check synthetic examples and application tests
+        run: |
+          export HOME="$(mktemp -d)"
+          export NUMBA_CACHE_DIR="$HOME/numba"
+          unset SURVSIG_LEGACY_ROOT SURVSIG_WORK_DIR SURVSIG_COHORT_CACHE_DIR SURVSIG_ONTOLOGY_DIR SURVSIG_MAX_SAMPLES
+          python -m pytest -q -p no:cacheprovider tests
+          python -m examples.tilesig_heatmap
+          test -s example-output/heatmap.png
+          test -s example-output/heatmap.pdf

@@ -117,7 +117,7 @@ def _toolbar():
 
 
 @st.fragment
-def _composition(counts: pd.DataFrame, field: str):
+def _composition(counts: pd.DataFrame, field: str, noun="cluster"):
     key = "statistics_composition"
     scale = st.selectbox("Composition scale", ["Percentage", "Count"], key=f"{key}:scale", persist_state="page")
     preview = st.container()
@@ -125,12 +125,13 @@ def _composition(counts: pd.DataFrame, field: str):
         style = _settings(key, legend=True, values=True)
         colors = annotation_colors(field, counts.columns.to_series().astype(str))
         colors = group_color_settings(colors, field, scope=key)
-        _preview(preview, _figure(composition_plot, counts, field, colors, percent=scale == "Percentage", style=style), key)
+        fig = _figure(composition_plot, counts, field, colors, percent=scale == "Percentage", style=style, noun=noun)
+        _preview(preview, fig, key)
     st.caption("Each bar includes only samples with a recorded value for this field.")
 
 
 @st.fragment
-def _heatmap(detail: "AssociationDetail", field: str):
+def _heatmap(detail: "AssociationDetail", field: str, noun="cluster"):
     key = "statistics_heatmap"
     metric = st.selectbox("Heatmap metric", METRICS, key=f"{key}:metric", persist_state="page")
     residual = metric == METRICS[0]
@@ -145,7 +146,7 @@ def _heatmap(detail: "AssociationDetail", field: str):
         st.caption("White marks the expected count. Negative values mean fewer samples than expected, "
                    "positive values mean more. These are descriptive residuals.")
     else:
-        st.caption("Each cluster pair appears once. NA marks an unavailable estimate. "
+        st.caption(f"Each {noun} pair appears once. NA marks an unavailable estimate. "
                    "BH adjustment uses all evaluable comparisons for this field.")
 
 
@@ -156,7 +157,7 @@ def _distribution(labels, values, palette):
     preview = st.container()
     with _toolbar():
         style = _settings(key, markers=True)
-        colors = group_color_settings(palette, "Sample cluster", scope=key)
+        colors = group_color_settings(palette, labels.attrs.get("sample_annotation") or "Sample cluster", scope=key)
         fig = _figure(distribution_plot, labels, values, colors, style=style, violin=shape == "Violin and box")
         _preview(preview, fig, key)
     st.caption("Boxes show the median and interquartile range. Each dot represents one observed sample.")
@@ -173,12 +174,12 @@ def _page(total, length, name, key):
 
 
 @st.fragment
-def _differences(pairs, field):
+def _differences(pairs, field, noun="cluster"):
     key = "statistics_differences"
     if pairs.empty:
-        st.info("No cluster pairs are available for this field.")
+        st.info(f"No {noun} pairs are available for this field.")
         return
-    order = st.selectbox("Order comparisons", ["Cluster pair", "BH-adjusted p", "Absolute effect"],
+    order = st.selectbox("Order comparisons", [f"{noun.capitalize()} pair", "BH-adjusted p", "Absolute effect"],
                          key=f"{key}:order", persist_state="page")
     if order == "BH-adjusted p":
         pairs = pairs.sort_values("BH p", kind="stable")
@@ -190,24 +191,25 @@ def _differences(pairs, field):
         style = _settings(key, markers=True)
         color = group_color_settings({"Estimate": "#056EA8"}, "Effect", scope=key)["Estimate"]
         _preview(preview, _figure(differences_plot, pairs.iloc[page], field, style=style, point_color=color), key)
-    st.caption("A positive effect means the first cluster tends to have higher values. "
+    st.caption(f"A positive effect means the first {noun} tends to have higher values. "
                "Lines show available 95% confidence intervals. BH p covers all evaluable pairs for this field.")
 
 
 def render_association_plots(labels: pd.Series, values: pd.Series, detail: "AssociationDetail", palette: dict):
     """Use the analysis result once and rerun only the figure whose controls changed."""
     field = str(values.name)
+    noun = "group" if labels.attrs.get("sample_annotation") else "cluster"
     left, right = panels(minimum=390)
     if not detail.counts.empty:
         with left:
-            _composition(detail.counts, field)
+            _composition(detail.counts, field, noun)
         with right:
-            _heatmap(detail, field)
+            _heatmap(detail, field, noun)
     else:
         with left:
             _distribution(labels, values, palette)
         with right:
-            _differences(detail.pairwise, field)
+            _differences(detail.pairwise, field, noun)
 
 
 @st.fragment
@@ -239,10 +241,11 @@ def render_annotation_overview(
         page = _page(len(index), 1500, "Samples to display and download", key)
         tracks = features.reindex(index=index[page], columns=selected)
         colors = {}
+        annotation = labels.attrs.get("sample_annotation") if labels is not None else None
         if labels is not None:
             cluster = labels.iloc[page]
-            tracks.insert(0, "Cluster", cluster)
-            colors["Cluster"] = {group: palette[group] for group in cluster.unique()}
+            tracks.insert(0, annotation or "Cluster", cluster)
+            colors[annotation or "Cluster"] = {group: palette[group] for group in cluster.unique()}
         colors.update({field: annotation_colors(field, features[field].dropna().astype(str)) for field in selected})
         left, right = panels(minimum=220)
         active = left.selectbox("Edit colors for", list(tracks), key=f"{key}:active")
@@ -256,6 +259,6 @@ def render_annotation_overview(
             for field in colors:
                 colors[field] = group_color_settings(colors[field], field, scope=key, show=field == active)
             _preview(preview, _figure(annotation_plot, tracks, colors, style=style, legend_field=focus), key)
-        population = "selected" if labels is None else "clustered"
+        population = "selected" if labels is None else "grouped" if annotation else "clustered"
         st.caption(f"Each column represents one {population} sample. Hover over a cell to see its value. "
                    "Gray marks missing observations.")

@@ -58,7 +58,7 @@ def pairwise_comparisons(groups: list[tuple[str, pd.DataFrame]]) -> pd.DataFrame
 
 
 @st.fragment
-def render_survival_summary_rows(reports):
+def render_survival_summary_rows(reports, *, annotation=None):
     """Leave the pairwise Cox models to the first open or download, whichever happens first."""
     with st.expander("Survival summary", key="cluster_summary_panel", on_change="rerun") as panel:
         if not panel.open:
@@ -66,7 +66,9 @@ def render_survival_summary_rows(reports):
         summary, pairwise = reports()
         grid = st.grid(2, min_column_width=340)
         sizes, comparisons = grid.cell(), grid.cell()
-        sizes.subheader("Survival by cluster", anchor=False)
+        if annotation:
+            summary = summary.rename(columns={"Cluster_ID": annotation, "Cluster_Size": "Samples"})
+        sizes.subheader(f"Survival by {annotation}" if annotation else "Survival by cluster", anchor=False)
         sizes.dataframe(summary, width="stretch", height=200, hide_index=True)
         comparisons.subheader("Pairwise comparisons", anchor=False)
         if pairwise.empty:

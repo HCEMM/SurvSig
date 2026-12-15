@@ -18,10 +18,13 @@ from .results_export import CsvResult, DeferredCsvResult
 from .sample_processing import finder_note
 from .ssgsea_compare_plots import export_figure, group_plot, scatter_plot
 from .ssgsea_plots import (
+    follow_annotation,
     group_color_settings,
     group_labels,
     group_palette,
     panels,
+    sample_track,
+    sample_tracks,
     show_plot,
 )
 
@@ -49,6 +52,7 @@ class Comparison:
     field: str
     fixed_axis: str = "Y"
     units: tuple[str, str] | None = None
+    sample_annotation: str | None = None
 
     @property
     def scope(self):
@@ -77,12 +81,10 @@ class Comparison:
 
 
 def _tracks(views, samples, ids):
-    tracks = views.heatmap_annotations.reindex(ids).drop(
+    tracks = views.heatmap_annotations.drop(
         columns=["Time", "Status", "Sample ID", _MONO, _CLUSTER], errors="ignore",
     )
-    if samples is not None and "Cluster" in samples:
-        tracks = tracks.assign(**{_CLUSTER: samples.Cluster.reindex(ids)})
-    return tracks
+    return sample_tracks(tracks, samples, ids)
 
 
 def _choose(panel, label, options, key, *, default=None):
@@ -122,7 +124,10 @@ def comparison_controls(data, tracks, x, y, kind, button_label, *, fixed_axis="Y
     available = [field for field in tracks if group_labels(tracks[field]).nunique() > 1]
     priorities = _TCGA if data.cohort == "TCGA" else _LUNG
     default = next((name for name in priorities if name in available), None)
-    if scope == "gene" and st.session_state.get(f"{prefix}_field") == _CLUSTER and _CLUSTER not in available:
+    annotation = follow_annotation(f"{prefix}_field", tracks)
+    if annotation in available:
+        default = annotation
+    elif scope == "gene" and st.session_state.get(f"{prefix}_field") == _CLUSTER and _CLUSTER not in available:
         default = _MONO
     field = _choose(fields, "Group by / Color by", [*available, _MONO], f"{prefix}_field", default=default)
     scan = action.button(button_label, key=f"{prefix}_scan", type="primary", width="stretch")
@@ -144,7 +149,8 @@ def comparison_controls(data, tracks, x, y, kind, button_label, *, fixed_axis="Y
                           help="Standardize each gene across its finite values in the selected cohort. "
                                "Survival uses original expression.")
             units = ("Expression Z-score" if z else "Expression",) * 2
-    choice = Comparison(y, kind, x, method, scan_method, field, fixed_axis, units)
+    choice = Comparison(y, kind, x, method, scan_method, field, fixed_axis, units,
+                        annotation if field == annotation else None)
     return choice, scan, trend, categories, palette
 
 
@@ -423,11 +429,15 @@ def restore_comparison(scope, data, views, clusters, revision, exports, *, score
         st.session_state.pop(f"_{prefix}_active_scan", None)
         return
     if "Group" in samples:
-        source = clusters if choice.field == _CLUSTER else views.heatmap_annotations
-        field = "Cluster" if choice.field == _CLUSTER else choice.field
-        if (source is None or field not in source
-                or not samples.Group.equals(group_labels(source[field].reindex(samples.index)).fillna("Missing"))):
-            # An obsolete cluster invalidates the U tests, not the correlation.
+        if choice.field == _CLUSTER or choice.sample_annotation:
+            source = sample_track(clusters, samples.index)
+            if source is not None and source.name != choice.field:
+                source = None
+        else:
+            source = views.heatmap_annotations.get(choice.field)
+        if (source is None
+                or not samples.Group.equals(group_labels(source.reindex(samples.index)).fillna("Missing"))):
+            # Obsolete groups invalidate the U tests. The correlation is still valid.
             tables[samples_key] = CsvResult(samples.drop(columns="Group").assign(Group_by=_MONO))
             for axis in "xy":
                 tables.pop(f"{prefix}_groups_{axis}.csv", None)

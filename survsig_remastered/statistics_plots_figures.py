@@ -70,9 +70,9 @@ def _bar_label(value, percent):
     return f"{value:.0f}%" if value >= 1 else "<1%"
 
 
-def composition_plot(counts: pd.DataFrame, field: str, colors, *, percent=True, style=PlotStyle()):
+def composition_plot(counts: pd.DataFrame, field: str, colors, *, percent=True, style=PlotStyle(), noun="cluster"):
     """The denominator is the number of observed samples *in each cluster*."""
-    fig = _plot("Composition", field, style, ytitle="Within cluster (%)" if percent else "Samples")
+    fig = _plot("Composition", field, style, ytitle=f"Within {noun} (%)" if percent else "Samples")
     totals = counts.sum(axis=1)
     shares = counts.div(totals.replace(0, np.nan), axis=0).mul(100)
     for name in counts:

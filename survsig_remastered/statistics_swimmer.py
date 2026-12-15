@@ -138,10 +138,11 @@ def swimmer_plot(rows, tracks, colors, max_time, *, style=_DEFAULT_STYLE):
 
 
 @st.fragment
-def _sample_view(rows, annotations, palette, levels):
+def _sample_view(rows, annotations, palette, levels, annotation=None):
     options = list(rows.Cluster.unique())
     clusters, columns, length = panels(3, minimum=210)
-    selected = clusters.multiselect("Show clusters", options, placeholder="All clusters",
+    noun = "group" if annotation else "cluster"
+    selected = clusters.multiselect(f"Show {noun}s", options, placeholder=f"All {noun}s",
                                     key=f"{_KEY}:clusters", persist_state="page")
     chosen = columns.multiselect("Annotation tracks", list(levels), max_selections=3, placeholder="None",
                                  key=f"{_KEY}:tracks", persist_state="page",
@@ -151,7 +152,7 @@ def _sample_view(rows, annotations, palette, levels):
     if selected:
         rows = rows[rows.Cluster.isin(selected)]
     if rows.empty:
-        st.info("No complete cases match these clusters.")
+        st.info(f"No complete cases match these {noun}s.")
         return
     page = _page(len(rows), limit, "Samples to display and download", f"{_KEY}:{limit}")
     displayed = rows.iloc[page]
@@ -159,7 +160,8 @@ def _sample_view(rows, annotations, palette, levels):
     colors = {"Cluster": {group: palette[group] for group in displayed.Cluster.unique()}}
     for field in chosen:
         colors[field] = annotation_colors(field, levels[field])
-    active = st.selectbox("Edit colors for", list(colors), key=f"{_KEY}:active") if chosen else "Cluster"
+    active = st.selectbox("Edit colors for", list(colors), key=f"{_KEY}:active",
+                          format_func=lambda f: annotation if f == "Cluster" and annotation else f) if chosen else "Cluster"
     preview = st.container()
     with _toolbar():
         style = _settings(f"{_KEY}:{limit}", height=max(520, 200 + limit * 18), markers=True, legend=True)
@@ -168,14 +170,14 @@ def _sample_view(rows, annotations, palette, levels):
         fig = _figure(swimmer_plot, displayed, tracks, colors, float(rows.Time.max()), style=style)
         _preview(preview, fig, _KEY)
     st.caption(f"Showing {len(displayed):,} of {len(rows):,} selected complete cases. "
-               "One line per sample, longest follow-up first within each cluster. "
+               f"One line per sample, longest follow-up first within each {noun}. "
                "Filled circles mark events and open circles mark censoring. "
                "Filters and downloads apply to this view only." +
                (" Gray annotation cells indicate missing values." if chosen else ""))
 
 
 @st.fragment
-def render_swimmer(samples, annotations, palette):
+def render_swimmer(samples, annotations, palette, *, annotation=None):
     with st.expander("Follow-up by sample · Swimmer plot", expanded=True, key=_KEY, on_change="rerun") as panel:
         if not panel.open:
             return
@@ -192,4 +194,4 @@ def render_swimmer(samples, annotations, palette):
             observed = _levels(annotations[field].drop_duplicates()).dropna().drop_duplicates()
             if 0 < len(observed) <= 12:
                 levels[field] = observed
-        _sample_view(rows, annotations, palette, levels)
+        _sample_view(rows, annotations, palette, levels, annotation)

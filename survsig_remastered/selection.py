@@ -2,8 +2,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from .cohort import CohortData, subtype_options, subtype_samples
-from .large_data import MAX_MATRIX_VALUES, gene_limit, over_limit, sample_limit
+from .cohort import CohortData, subtype_samples
+from .large_data import MAX_GENES, MAX_MATRIX_VALUES, gene_limit, over_limit, sample_limit
 from .filtered_cohort import filtered_cohort
 from .cohort_cache import (
     cohort_revision,
@@ -18,6 +18,13 @@ PANCANCER = "PanCancer"
 LUNG_COLLECTION = "Neuroendocrine Lung Neoplasms"
 _SOURCE_KEY = "gene_source"
 _SOURCES = {"My list": "manual", "Finder": "finder", "Demo": "demo"}
+_GENE_LIMIT_HELP = (
+    f"With {MAX_MATRIX_VALUES // MAX_GENES:,} samples or fewer, you can select up to **{MAX_GENES:,} genes**. "
+    "Above that, the more samples you select, the fewer genes you can use.\n\n"
+    f"The limit is **{MAX_MATRIX_VALUES / 1_000_000:g} million** measurements (samples × genes). "
+    f"For example, 5,000 samples allow **{gene_limit(5_000):,} genes**. "
+    "Samples without survival data count too."
+)
 ENDPOINT_LABELS = {
     "OS": "Overall",
     "DFI": "Disease-free Interval",
@@ -72,9 +79,23 @@ def _available_tcga_types(root: Path, revision: str) -> tuple[str, ...]:
 def cached_cohort(
     root: Path, cohort: str, endpoint: str, exclude: bool, tumor_types: tuple[str, ...], metadata_only=False,
 ) -> CohortData:
+    if metadata_only and cohort == "TCGA":
+        return _cached_tcga_metadata(
+            root, endpoint, tumor_types, cohort_revision(root, cohort), project_cache_directory(),
+        )
     return _cached_cohort(
         root, cohort, endpoint, exclude, tumor_types,
         cohort_revision(root, cohort), project_cache_directory(), metadata_only,
+    )
+
+
+@st.cache_resource(max_entries=2, show_spinner="Opening clinical annotations…")
+def _cached_tcga_metadata(root, endpoint, tumor_types, revision, cache_dir):
+    # Sidebar and Finder can each require one metadata and one expression view.
+    # Small metadata previews must not evict their two assembled expression matrices.
+    return load_disk_cached_cohort(
+        root, "TCGA", endpoint=endpoint, exclude=False, tumor_types=tumor_types,
+        cache_dir=cache_dir, metadata_only=True,
     )
 
 
@@ -97,19 +118,19 @@ def tcga_for_filters(root, tumors):
     return cached_cohort(root, "TCGA", "OS", False, tumors)
 
 
-def admitted_tcga(root, data, tumors, samples, *, preview=False):
+def admitted_tcga(root, data, tumors, samples, *, preview=False, reference=False):
     """Retain the gene universe of the loaded types and assemble just the selected columns."""
     from .tcga import tcga_with_endpoint
     from .filtered_cohort import tcga_subset
 
     if data.expression.columns.equals(samples):
         if not preview:
-            st.session_state.pop("_filtered_active", None)
+            st.session_state.pop("_filtered_reference" if reference else "_filtered_active", None)
         full = cached_cohort(root, "TCGA", "OS", False, tumors)
         if data.cache_token != full.cache_token or not samples.equals(full.expression.columns):
             raise ValueError("The TCGA data changed. Refresh the selection.")
         return tcga_with_endpoint(full, data.endpoint)
-    return tcga_subset(root, data, tumors, samples, preview=preview)
+    return tcga_subset(root, data, tumors, samples, preview=preview, reference=reference)
 
 
 def render_cohort_selector(root: Path) -> tuple[CohortData | None, tuple]:
@@ -210,22 +231,42 @@ def render_gene_source() -> str:
     return _SOURCES[choice or "My list"]
 
 
+def _subtype_labels(values):
+    """Keep subtype_options order and raw keys, counting before the panel's filters."""
+    # Use observed values in source order even for categoricals with unused levels.
+    counts = values.astype(object).value_counts(sort=False).to_dict()
+    labels = {value: f"{value} ({count:,})" for value, count in counts.items()}
+    if missing := len(values) - sum(counts.values()):
+        labels[None] = f"(Missing) ({missing:,})"
+    return labels
+
+
 def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dict | None = None, root=None,
-                          report_workload=None) -> CohortData | None:
+                          report_workload=None, on_change=None) -> CohortData | None:
     persistence = "page" if scope and scope[0] == "finder_reference" else None
     mode = panel.radio(
         "Combine fields", ("OR", "AND"), horizontal=True,
-        key=f"subtype_mode:{scope}", persist_state=persistence,
+        key=f"subtype_mode:{scope}", persist_state=persistence, on_change=on_change,
     )
     selected = {}
+    grid = panel.grid(3, min_column_width=170) if persistence else None
     for field in data.subtype_fields:
-        choices = subtype_options(data.annotations[field])
+        labels = _subtype_labels(data.annotations[field])
+        choices = tuple(labels)
+        key = f"subtype:{scope}:{field}"
+        if persistence and key in st.session_state:
+            # Local TCGA types and lung exclusions can change the available labels.
+            previous = st.session_state[key]
+            remaining = [v for v in previous if v in choices] if len(choices) > 1 else []
+            if remaining != previous:
+                st.session_state[key] = remaining
         if len(choices) > 1:
-            selected[field] = panel.multiselect(
+            target = grid.cell() if grid is not None else panel
+            selected[field] = target.multiselect(
                 field,
                 choices,
-                format_func=lambda value: "(Missing)" if value is None else str(value),
-                key=f"subtype:{scope}:{field}", persist_state=persistence,
+                format_func=labels.__getitem__,
+                key=key, persist_state=persistence, on_change=on_change,
             )
 
     samples = subtype_samples(data, selected, mode=mode)
@@ -239,7 +280,7 @@ def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dic
                     + (f" · limit {limit:,}" if limit and data.expression.shape[1] > limit else ""))
     if over_limit(n):
         st.session_state.pop("_filtered_reference" if persistence else "_filtered_active", None)
-        control = ("**Reference filters**" if persistence else
+        control = ("**Finder subtype selection**" if persistence else
                    "**Loaded tumor types** or **Subtype selection**" if data.cohort == "TCGA"
                    else "**Subtype selection**")
         notice = (f"**{n:,} samples selected · limit {limit:,}**  \n"
@@ -252,9 +293,10 @@ def render_subtype_filter(data: CohortData, scope: tuple, panel, *, filters: dic
     if n and not persistence:
         if report_workload is not None:
             report_workload(n)
-        summary.caption(f"Up to **{gene_limit(n):,} genes** for this selection",
-                        help=f"The selected samples and genes can span up to {MAX_MATRIX_VALUES:,} values. "
-                             "Samples without survival data count towards this limit.")
+        unit = "sample" if n == 1 else "samples"
+        summary.caption(f"Up to **{gene_limit(n):,} genes** for {n:,} {unit}", help=_GENE_LIMIT_HELP)
     if root is not None and data.cohort == "TCGA" and not data.expression.shape[0] and n:
+        if persistence:
+            return admitted_tcga(root, data, filters["tumor_types"], samples, reference=True)
         return admitted_tcga(root, data, scope[1], samples)
     return filtered_cohort(data, selected, mode, reference=bool(persistence), samples=samples)

@@ -281,6 +281,41 @@ def panels(count=2, *, minimum=340, alignment="top"):
     return [grid.cell() for _ in range(count)]
 
 
+def sample_track(samples, ids):
+    """Align the applied labels and exclude unassigned samples from group tests."""
+    if samples is None or "Cluster" not in samples:
+        return None
+    labels = samples["Cluster"].reindex(ids)
+    if annotation := samples.attrs.get("sample_annotation"):
+        from .sample_grouping import MISSING_GROUP
+
+        return labels.mask(labels.eq(MISSING_GROUP)).rename(annotation)
+    return labels.rename("Sample cluster")
+
+
+def sample_tracks(annotations, samples, ids):
+    """Offer the active grouping once, using its measured name for annotation splits."""
+    tracks = annotations.reindex(ids)
+    labels = sample_track(samples, ids)
+    if labels is not None:
+        if annotation := samples.attrs.get("sample_annotation"):
+            tracks.attrs["sample_annotation"] = annotation
+        tracks[labels.name] = labels
+    return tracks
+
+
+def follow_annotation(key, tracks):
+    """Follow a changed sidebar split once, respecting later choices in each view."""
+    previous_key = f"_{key}:annotation"
+    previous = st.session_state.get(previous_key)
+    field = tracks.attrs.get("sample_annotation")
+    if previous != field:
+        if field or st.session_state.get(key) == previous:
+            st.session_state.pop(key, None)
+        st.session_state[previous_key] = field
+    return field
+
+
 def group_labels(values: pd.Series) -> pd.Series:
     """Keep missing annotations visible without treating them as tested groups."""
     labels = values.astype("string").str.strip()
@@ -295,7 +330,7 @@ def group_labels(values: pd.Series) -> pd.Series:
 def group_palette(field: str, values: pd.Series) -> dict[str, str]:
     # A missing category must not shift the assigned colors of the other levels.
     known = values.dropna()
-    if field == "Sample cluster":
+    if field == "Sample cluster" or field == values.attrs.get("sample_annotation"):
         palette = cluster_palette(known, axis="sample")
     else:
         palette = annotation_colors(field, known)
@@ -419,9 +454,11 @@ def show_plot(figure, key: str, *, exporter=None, scope="ssgsea") -> None:
 
 def render_distribution(scores, samples, annotations) -> None:
     names = list(scores)
-    tracks = annotations.reindex(scores.index)
+    tracks = sample_tracks(annotations, samples, scores.index)
+    key = "ssgsea_surv_color_by"
+    annotation = follow_annotation(key, tracks)
     options = ["Gene set"]
-    if samples is not None and "Cluster" in samples:
+    if "Sample cluster" in tracks:
         options.append("Sample cluster")
     options.extend(c for c in tracks if c not in options and tracks[c].notna().any())
     left, right = panels(minimum=230)
@@ -430,7 +467,8 @@ def render_distribution(scores, samples, annotations) -> None:
     else:
         left.write(f"**{names[0]}** · {scores.attrs['matched_genes'][names[0]]} genes")
         shown = names
-    color = right.selectbox("Color by", options, persist_state="page", key="ssgsea_surv_color_by")
+    color = right.selectbox("Color by", options, index=options.index(annotation) if annotation in options else 0,
+                            persist_state="page", key=key)
     if not shown:
         st.info("Select a scored gene set to show its distribution.")
         return
@@ -448,8 +486,7 @@ def render_distribution(scores, samples, annotations) -> None:
                 shown = list(metric.sort_values(ascending=direction == "Ascending", kind="stable").index)
     labels = palette = None
     if color != "Gene set":
-        source = samples["Cluster"].reindex(scores.index) if color == "Sample cluster" else tracks[color]
-        labels = group_labels(source)
+        labels = group_labels(tracks[color])
         palette = group_color_settings(group_palette(color, labels), color, show=False)
         labels = labels.fillna("Missing")
     show_plot(distribution_plot(scores[shown], labels, palette), "distributions")

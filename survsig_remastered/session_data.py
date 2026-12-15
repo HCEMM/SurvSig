@@ -1,7 +1,7 @@
 """Portable cohort settings and preflight checks for a minimal session."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -29,6 +29,20 @@ def check_selection_size(sample_count: int, gene_count: int) -> None:
     """Use the current global filters, before missing values or clustering remove rows."""
     check_saved_count(sample_count)
     check_gene_count(sample_count, gene_count)
+
+
+def _check_annotation(data, samples, measured, axis, matches):
+    """Rebuild the same filtered annotation view without copying the expression matrix."""
+    from .analysis_tabs import legacy_views
+    from .sample_grouping import annotation_groups
+
+    metadata = replace(data, expression=data.expression.iloc[:0]).for_samples(samples)
+    annotations = legacy_views(metadata).heatmap_annotations.loc[samples[measured]]
+    groups = annotation_groups(annotations, axis["settings"]["annotation"])
+    if matches and axis["assignments"]:
+        current = {str(sample): str(group) for sample, group in groups.items()}
+        if dict(axis["assignments"]) != current:
+            raise ValueError("Saved sample groups disagree with the selected annotation.")
 
 
 def _fingerprint(data: CohortData, samples, genes, clusters=None, expected_hash=None):
@@ -80,6 +94,8 @@ def _fingerprint(data: CohortData, samples, genes, clusters=None, expected_hash=
             block[np.isnan(block)] = np.nan
         digest.update(block)
     fingerprint = digest.hexdigest()
+    if clusters is not None and measured_samples.any() and "annotation" in clusters["samples"]["settings"]:
+        _check_annotation(data, samples, measured_samples, clusters["samples"], fingerprint == expected_hash)
     if clusters is not None and measured_samples.any() and fingerprint == expected_hash:
         expected = [s for s, keep in zip(samples, measured_samples) if keep]
         if expected != clusters["samples"]["ids"]:

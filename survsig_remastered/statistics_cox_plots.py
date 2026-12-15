@@ -41,7 +41,8 @@ def _forest(table: pd.DataFrame, style: _Style, colors: dict):
     position = 0
     for (variable, level, _), group in table.groupby(["Variable", "Contrast", "Reference"], sort=False):
         label = fill(_contrast(group.iloc[0]), 30)
-        title = fill(variable, 28)
+        name = group["Grouping annotation"].iat[0] if variable == "Cluster" and "Grouping annotation" in group else variable
+        title = fill(name, 28)
         height = max(0.64 + 0.21 * (label + title).count("\n"), 0.37 * len(group))
         groups.append((position + height / 2, height, variable, level, title, label, group))
         position += height
@@ -176,7 +177,7 @@ def _plot(table, palette, suffix, title=""):
 
 
 @st.fragment
-def render_cox_forest(estimates, palette):
+def render_cox_forest(estimates, palette, *, annotation=None):
     modes = ["Paired", "Adjusted", "Unadjusted", "Clinical only"]
     if "Adjusted" in estimates.Model.values:
         mode = st.segmented_control("Forest plot", modes, default="Paired", required=True,
@@ -186,6 +187,8 @@ def render_cox_forest(estimates, palette):
         st.markdown(f"**{mode} forest plot**")
     keep = estimates.Model.ne("Clinical only") if mode == "Paired" else estimates.Model.eq(mode)
     table = estimates[keep]
+    if annotation:
+        table = table.assign(**{"Grouping annotation": annotation})
     colors = {level: palette.get(level, _BLUE) for level in table.loc[table.Variable.eq("Cluster"), "Contrast"]}
     if table.Variable.ne("Cluster").any():
         colors["Covariates"] = _BLUE

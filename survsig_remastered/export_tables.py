@@ -58,8 +58,13 @@ def _cluster_samples(frames, samples):
     exclusions = pd.Series(omitted, dtype=object)
     index = _sample_index(samples, [*rows.values(), exclusions])
     out = pd.DataFrame(index=index)
+    annotation = None
     if "clustering_settings" in frames:
         settings = frames["clustering_settings"]
+        sample = settings.loc[settings.Section == "Sample clustering"].set_index("Parameter").Value
+        annotation = sample.get("annotation")
+        if annotation:
+            out["Grouped by"] = annotation
         run = settings.loc[settings.Section == "Run"].set_index("Parameter").Value
         for field in ("cohort", "endpoint"):
             if field in run:
@@ -85,9 +90,16 @@ def _cluster_samples(frames, samples):
         out["Survival eligible"] = assigned & index.astype("string").isin(valid)
         out["Survival exclusion"] = out["Clustering exclusion"].mask(
             assigned & ~out["Survival eligible"], "Missing or invalid survival time or status")
+        if annotation:
+            from .sample_grouping import MISSING_GROUP
+
+            out.loc[out["Cluster"] == MISSING_GROUP, "Survival exclusion"] = f"Missing annotation: {annotation}"
     if "annotations" in rows:
         tracks = rows["annotations"].drop(columns="Cluster", errors="ignore")
         out = out.join(tracks.add_prefix("Annotation "), how="left", validate="one_to_one")
+    if annotation and "Cluster" in out and f"Annotation {annotation}" not in out:
+        # The split replaces this track in the heatmap. Keep its named column in the CSV.
+        out[f"Annotation {annotation}"] = out["Cluster"]
     return CsvResult(out)
 
 

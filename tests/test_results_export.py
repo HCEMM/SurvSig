@@ -1,4 +1,7 @@
+from contextlib import contextmanager
 from io import BytesIO
+from pathlib import Path
+from unittest.mock import Mock
 from zipfile import ZipFile
 
 import pandas as pd
@@ -28,14 +31,94 @@ def test_results_zip_contains_only_current_regular_csv_files(tmp_path):
         assert archive.read("cluster_s.csv") == b"Samples,Cluster\np01,S1\n"
 
 
-def test_deferred_zip_refuses_to_mix_result_revisions(tmp_path):
+@pytest.fixture
+def fixed_metadata_csv(tmp_path, monkeypatch):
+    """Simulate a filesystem where same-size writes share all observed timestamps."""
     path = tmp_path / "cluster_s.csv"
-    path.write_text("Samples,Cluster\np01,S1\n")
-    manifest = _result_manifest(tmp_path)
-    path.write_text("Samples,Cluster\np01,S2\n")
+    path.write_bytes(b"Samples,Cluster\np01,S1\n")
+    initial = path.lstat()
+    lstat = Path.lstat
+    monkeypatch.setattr(Path, "lstat", lambda p: initial if p == path else lstat(p))
+    return path
 
+
+def test_deferred_zip_refuses_to_mix_result_revisions(fixed_metadata_csv):
+    path = fixed_metadata_csv
+    manifest = _result_manifest(path.parent)
+    path.write_bytes(b"Samples,Cluster\np01,S2\n")
     with pytest.raises(RuntimeError, match="result files changed"):
-        build_result_zip(tmp_path, manifest=manifest)
+        build_result_zip(path.parent, manifest=manifest)
+    assert _result_manifest(path.parent) != manifest
+
+
+def test_unchanged_legacy_csv_can_be_downloaded_repeatedly(fixed_metadata_csv):
+    path = fixed_metadata_csv
+    manifest = _result_manifest(path.parent)
+    for _ in range(2):
+        with ZipFile(BytesIO(build_result_zip(path.parent, manifest=manifest))) as archive:
+            assert archive.testzip() is None
+            assert archive.read(path.name) == path.read_bytes()
+
+
+def test_legacy_csv_changed_only_while_copying_is_rejected(fixed_metadata_csv, monkeypatch):
+    path = fixed_metadata_csv
+    manifest = _result_manifest(path.parent)
+    original = path.read_bytes()
+    open_member = ZipFile.open
+    changed = []
+
+    @contextmanager
+    def during_copy(archive, name, mode="r", *args, **kwargs):
+        with open_member(archive, name, mode, *args, **kwargs) as member:
+            assert mode == "w"
+            path.write_bytes(original.replace(b"S1", b"S2"))
+            changed.append(True)
+            try:
+                yield member
+            finally:
+                path.write_bytes(original)
+
+    monkeypatch.setattr(ZipFile, "open", during_copy)
+    with pytest.raises(RuntimeError, match="result files changed"):
+        build_result_zip(path.parent, manifest=manifest)
+    assert changed == [True] and _result_manifest(path.parent) == manifest
+
+
+def test_earlier_legacy_member_rechecked_after_later_table(fixed_metadata_csv):
+    path = fixed_metadata_csv
+    manifest = _result_manifest(path.parent)
+
+    def later_table():
+        path.write_bytes(b"Samples,Cluster\np01,S2\n")
+        return pd.Series([1])
+
+    tables = {"z.csv": results_export.DeferredCsvResult(later_table)}
+    with pytest.raises(RuntimeError, match="result files changed"):
+        build_result_zip(path.parent, manifest=manifest, tables=tables)
+
+
+@pytest.mark.parametrize("standard", [True, False])
+def test_live_exports_do_not_scan_legacy_files(standard, monkeypatch):
+    def unexpected(*args):
+        pytest.fail("A live export must not consult the file manifest.")
+
+    monkeypatch.setattr(results_export, "_result_manifest", unexpected)
+    calls = []
+
+    def make_ranking():
+        calls.append(True)
+        return pd.DataFrame({"Gene": ["ASCL1", "RB1"], "Rank": [1, 2]})
+
+    panel = Mock()
+    panel.text_input.return_value = "Results"
+    monkeypatch.setattr(results_export.st, "session_state", {})
+    tables = {"finder_ranking.csv": results_export.DeferredCsvResult(make_ranking, index=False)}
+    results_export._register_download(panel, "demo", tables, paths={}, standard=standard)
+    assert not calls
+    with ZipFile(BytesIO(panel.download_button.call_args.kwargs["data"]())) as archive:
+        prefix = "finder/" if standard else ""
+        assert archive.read(prefix + "finder_ranking.csv") == b"Gene,Rank\nASCL1,1\nRB1,2\n"
+    assert calls == [True]
 
 
 def test_current_tables_are_serialized_only_when_download_is_requested(tmp_path, monkeypatch):

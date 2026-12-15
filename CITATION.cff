@@ -1,0 +1,64 @@
+cff-version: 1.2.0
+type: software
+title: SurvSig
+version: "2.0.0"
+date-released: "2026-12-15"
+license: GPL-3.0-or-later
+message: >-
+  If you use SurvSig, please cite Nemes K, et al. (2025).
+  SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms.
+  Computational and Structural Biotechnology Journal, 27, 2574–2583.
+  https://doi.org/10.1016/j.csbj.2025.06.010
+  Report the software version or commit and cite the cohorts and reference databases you used.
+authors:
+  - family-names: Nemes
+    given-names: Kolos
+  - family-names: Pongor
+    given-names: Lőrinc S.
+repository-code: https://github.com/HCEMM/SurvSig
+url: https://survsig.hcemm.eu/
+abstract: >-
+  SurvSig is an interactive Python application for exploring gene expression
+  signatures, sample groups and survival in lung tumor and TCGA cohorts.
+keywords:
+  - gene expression
+  - gene signatures
+  - survival analysis
+  - tumor subtypes
+  - TCGA
+preferred-citation:
+  type: article
+  title: 'SurvSig: Harnessing gene expression signatures to uncover heterogeneity in lung neuroendocrine neoplasms'
+  authors:
+    - family-names: Nemes
+      given-names: Kolos
+    - family-names: Fűr
+      given-names: Gabriella Mihalekné
+    - family-names: Benő
+      given-names: Alexandra
+    - family-names: Schultz
+      given-names: Christopher W.
+    - family-names: Topolcsányi
+      given-names: Petronella
+    - family-names: Magó
+      given-names: Éva
+    - family-names: Desai
+      given-names: Parth
+    - family-names: Takahashi
+      given-names: Nobuyuki
+    - family-names: Aladjem
+      given-names: Mirit I.
+    - family-names: Reinhold
+      given-names: William
+    - family-names: Pommier
+      given-names: Yves
+    - family-names: Thomas
+      given-names: Anish
+    - family-names: Pongor
+      given-names: Lorinc S.
+  journal: Computational and Structural Biotechnology Journal
+  volume: 27
+  year: 2025
+  start: 2574
+  end: 2583
+  doi: 10.1016/j.csbj.2025.06.010

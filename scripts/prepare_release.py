@@ -46,7 +46,7 @@ def references():
 
 
 def code_files():
-    for name in ("app.py", "run_local.py", "README.md", "LICENSE", "requirements.txt", "requirements-tested.txt",
+    for name in ("app.py", "run_local.py", "README.md", "LICENSE", "CITATION.cff", "CHANGELOG.md", "requirements.txt", "requirements-tested.txt",
                  ".streamlit/config.toml"):
         yield PROJECT / name, Path(name)
     for folder, suffixes in (

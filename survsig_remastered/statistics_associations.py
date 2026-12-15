@@ -59,7 +59,8 @@ def _clusters(labels: pd.Series) -> _Clusters:
         names = labels.cat.categories
     else:
         codes, names = pd.factorize(labels, sort=False)
-    return _Clusters(codes, pd.Index(names.astype(str), name="Cluster"), np.bincount(codes))
+    field = labels.attrs.get("sample_annotation") or "Cluster"
+    return _Clusters(codes, pd.Index(names.astype(str), name=field), np.bincount(codes))
 
 
 def _prepare(values: pd.Series, clusters: _Clusters) -> list[np.ndarray] | pd.DataFrame:

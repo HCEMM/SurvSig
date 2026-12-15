@@ -56,6 +56,9 @@ def _sankey(labels, categorical, palette, name, detail):
             st.info("A Sankey diagram needs at least one categorical annotation.")
             return
         fields = list(categorical)
+        annotation = labels.attrs.get("sample_annotation")
+        group_name = annotation or "Cluster"
+        noun = "group" if annotation else "cluster"
         left, right = panels(minimum=175)
         first = left.selectbox("First annotation", fields, index=fields.index(name) if name in fields else 0,
                                key=f"{key}:first:{name}", persist_state="page")
@@ -64,19 +67,19 @@ def _sankey(labels, categorical, palette, name, detail):
                                  disabled=not others, key=f"{key}:second:{first}", persist_state="page")
         selected = [first, second] if second else [first]
         if len(palette) > 40 or any(categorical[c].nunique() > 40 for c in selected):
-            st.info("Choose annotations and clusters with at most 40 levels per column for this diagram.")
+            st.info(f"Choose annotations and {noun}s with at most 40 levels per column for this diagram.")
             return
         if not second and first == name and detail is not None:
             counts = (detail.counts,)
         else:
             tracks = categorical.reindex(index=labels.index, columns=selected)
-            tracks.insert(0, "Cluster", labels)
+            tracks.insert(0, group_name, labels)
             counts = _cached_counts(_revision(tracks), tracks)
         n = int(counts[0].to_numpy().sum())
         if not n:
             st.info("No samples have both annotations. Change or clear the second annotation.")
             return
-        colors = {"Cluster": {level: palette[level] for level in counts[0].index}}
+        colors = {group_name: {level: palette[level] for level in counts[0].index}}
         colors.update({field: annotation_colors(field, categorical[field].dropna()) for field in selected})
         preview = st.container()
         with _toolbar():
@@ -84,9 +87,10 @@ def _sankey(labels, categorical, palette, name, detail):
             settings = _sankey_settings(key, height)
             colors = _sankey_colors(key, colors)
             _preview(preview, _figure(sankey_plot, *counts, colors=colors, **settings), key)
-        st.caption(f"{n:,} of {len(labels):,} clustered samples have all displayed annotations. "
+        population = "grouped" if annotation else "clustered"
+        st.caption(f"{n:,} of {len(labels):,} {population} samples have all displayed annotations. "
                    "Width shows the number shared by adjacent groups." +
-                   (" The middle group pools all clusters." if second else ""))
+                   (f" The middle group pools all {noun}s." if second else ""))
 
 
 @st.fragment

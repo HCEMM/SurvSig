@@ -14,10 +14,12 @@ from .numerical_cache import _content_key
 from .results_export import CsvResult
 from .ssgsea_compare_plots import export_figure, group_plot
 from .ssgsea_plots import (
+    follow_annotation,
     group_color_settings,
     group_labels,
     group_palette,
     panels,
+    sample_tracks,
     show_plot,
 )
 
@@ -75,14 +77,15 @@ def _distribution(values, annotations, clusters):
             chart.info("No finite expression values for this gene.")
             return
         with chart:
-            tracks = annotations.reindex(finite.index)
-            if clusters is not None and "Cluster" in clusters:
-                tracks = tracks.assign(**{"Sample cluster": clusters.Cluster.reindex(finite.index)})
+            tracks = sample_tracks(annotations, clusters, finite.index)
+            key = "gene_distribution_field"
+            annotation = follow_annotation(key, tracks)
             options = ["Monochrome", *(c for c in tracks if c not in {"Time", "Status", "Sample ID", "Monochrome"}
                                         and tracks[c].notna().any())]
-            if st.session_state.get("gene_distribution_field") not in options:
-                st.session_state.pop("gene_distribution_field", None)
-            field = st.selectbox("Color by", options, key="gene_distribution_field", persist_state="page")
+            if st.session_state.get(key) not in options:
+                st.session_state.pop(key, None)
+            field = st.selectbox("Color by", options, index=options.index(annotation) if annotation in options else 0,
+                                 key=key, persist_state="page")
             labels = group_labels(tracks[field]) if field != "Monochrome" else None
             defaults = group_palette(field, labels) if labels is not None else {field: "#00AAF0"}
             colors = group_color_settings(defaults, field, scope="gene_distribution")

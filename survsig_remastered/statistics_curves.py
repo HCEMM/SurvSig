@@ -84,15 +84,17 @@ def survival_plot(curves, endpoint, colors, *, style, width, opacity):
     return fig
 
 
-def _csv(frame, cohort, endpoint, variables, exploratory):
+def _csv(frame, cohort, endpoint, variables, exploratory, annotation=None):
     table = frame.rename(columns={"Time": "Time (months)"}).assign(Cohort=cohort, Endpoint=endpoint)
     table["Variables"] = table.Model.map(variables)
+    if annotation:
+        table["Grouping annotation"] = annotation
     if exploratory:
         table["Interpretation"] = EXPLORATORY
     return table.to_csv(index=False).encode("utf-8")
 
 
-def _show_landmarks(table, months):
+def _show_landmarks(table, months, annotation=None):
     st.markdown("**Survival at selected times**")
     view = table[["Model", "Cluster"]].drop_duplicates().reset_index(drop=True)
     for month in months:
@@ -104,12 +106,13 @@ def _show_landmarks(table, months):
                 label += f" ({row[_LIMITS[0]]:.1%} – {row[_LIMITS[1]]:.1%})"
             labels.append(label)
         view[f"{month} mo" if month % 1 else f"{int(month)} mo"] = labels
-    st.dataframe(view, hide_index=True, width="stretch")
-    st.caption("A dash marks a time beyond the last observation in that cluster.")
+    st.dataframe(view.rename(columns={"Cluster": annotation or "Cluster"}), hide_index=True, width="stretch")
+    noun = "group" if annotation else "cluster"
+    st.caption(f"A dash marks a time beyond the last observation in that {noun}.")
 
 
 @st.fragment
-def render_survival_curves(result, palette, cache, key, cohort, endpoint, exploratory):
+def render_survival_curves(result, palette, cache, key, cohort, endpoint, exploratory, *, annotation=None):
     adjusted = result.models.Model.iat[0] == "Adjusted"
     label = "Adjusted survival curves" if adjusted else "Unadjusted survival curves"
     with st.expander(label, expanded=True, key=_KEY, on_change="rerun") as panel:
@@ -146,18 +149,19 @@ def render_survival_curves(result, palette, cache, key, cohort, endpoint, explor
                 return
             groups = set(curves.Cluster)
             colors = group_color_settings({k: v for k, v in palette.items() if k in groups},
-                                          "Sample cluster", scope=_KEY)
+                                          annotation or "Sample cluster", scope=_KEY)
             export = st.container(width="content")
+        noun = "group" if annotation else "cluster"
         if mode == "Both":
-            st.caption("Solid lines show adjusted estimates. Dashed lines show the cluster-only model.")
+            st.caption(f"Solid lines show adjusted estimates. Dashed lines show the {noun}-only model.")
         if mode != "Unadjusted":
-            st.caption(f"Each cluster uses the same covariate distribution across all "
+            st.caption(f"Each {noun} uses the same covariate distribution across all "
                        f"{result.models.Samples.iat[0]:,} complete cases. Estimates are model-based.")
         if confidence:
             st.caption("Shading and parentheses show approximate pointwise 95% confidence intervals "
                        "conditional on the observed covariates.")
         left, right = panels(minimum=230)
-        chosen = left.multiselect("Clusters to display", list(colors), placeholder="All clusters",
+        chosen = left.multiselect(f"{noun.capitalize()}s to display", list(colors), placeholder=f"All {noun}s",
                                   key=f"{_KEY}:groups:{tuple(colors)!r}", persist_state="page")
         requested = right.multiselect(
             "Time points (months)", ["6", "12", "18", "24", "36", "48", "60"], default=["12", "24", "36"],
@@ -176,12 +180,13 @@ def render_survival_curves(result, palette, cache, key, cohort, endpoint, explor
             st.warning("Use finite, non-negative numbers for time points, for example 12 or 18.5.")
             months = []
         variables = result.models.set_index("Model").Variables.to_dict()
-        context = cohort, endpoint, variables, exploratory
+        context = cohort, endpoint, variables, exploratory, annotation
         downloads = {"Curves": partial(_csv, curves, *context)}
         if months:
             table = survival_at(curves, months)
-            _show_landmarks(table, months)
+            _show_landmarks(table, months, annotation)
             downloads["Estimates"] = partial(_csv, table, *context)
-        fig = _figure(survival_plot, curves, endpoint, colors, style=style, **options)
+        title = f"{endpoint} · {annotation}" if annotation else endpoint
+        fig = _figure(survival_plot, curves, title, colors, style=style, **options)
         with export:
             _preview(preview, fig, _KEY, csv=downloads)

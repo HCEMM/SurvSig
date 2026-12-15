@@ -118,7 +118,9 @@ def _tokens(value, dictionary, used):
 
 def _parse(upload, manual, cluster_field, slot, dictionary):
     records = []
-    seen = set()
+    # Finder ranks candidates before the transfer limit is applied. The shared
+    # entry limit still bounds the audit for files and pasted names together.
+    seen = None if slot == "finder-candidates" else set()
 
     def add(source, row, value, label=""):
         tokens = _tokens(value, dictionary, len(records))
@@ -129,7 +131,7 @@ def _parse(upload, manual, cluster_field, slot, dictionary):
         check_gene_entries(len(records) + max(1, len(tokens)))
         for token in tokens or ("",):
             name = token.upper()
-            if name:
+            if name and seen is not None:
                 seen.add(name)
                 if len(seen) > MAX_GENES:
                     raise ValueError(f"Select up to {MAX_GENES:,} distinct genes across all inputs.")

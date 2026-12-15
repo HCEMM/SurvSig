@@ -175,13 +175,14 @@ def _gene_selection(
     paths: dict[str, str],
     gene_source: str,
     exports: dict[str, CsvResult],
+    *, filters: dict | None = None,
 ) -> GeneSelection | None:
     if gene_source == "finder":
         from .gene_set_finder import render_gene_set_finder
 
         finder = tabs["Gene Set Finder"]
         with finder, st.container(key="finder-view"), _analysis_errors("Gene Set Finder"):
-            return render_gene_set_finder(data, legacy_root, paths, exports, visible=finder.open)
+            return render_gene_set_finder(data, legacy_root, paths, exports, visible=finder.open, filters=filters)
         return None
     st.session_state.pop("_finder_applied", None)
     clear_gene_subset("finder-candidates")
@@ -315,7 +316,7 @@ def render_analysis_tabs(
     with genes_tab, st.container(key="handling-input"), _analysis_errors("Genes Handling"):
         if genes_tab.open:
             header = st.container()
-        selection = _gene_selection(tabs, data, legacy_root, paths, gene_source, exports)
+        selection = _gene_selection(tabs, data, legacy_root, paths, gene_source, exports, filters=filters)
         if genes_tab.open and gene_source == "finder" and selection is None:
             st.info("Choose genes in Gene Set Finder or switch to **My list** in the sidebar.")
 
